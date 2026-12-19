@@ -1,18 +1,312 @@
 package ol1v3.sodiumconfigpresets.playtest;
 
-import ol1v3.sodiumconfigpresets.platform.Platform;
+import static ol1v3.comparator.api.Checks.equal;
+import static ol1v3.comparator.api.Checks.fail;
+import static ol1v3.comparator.api.Checks.pass;
+import static ol1v3.comparator.api.Checks.registerWithArgument;
+import static ol1v3.comparator.api.Checks.result;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import net.caffeinemc.mods.sodium.client.config.ConfigManager;
+import net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
+//? if >=1.21.9 {
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+//?}
 import ol1v3.comparator.api.CheckSet;
+import ol1v3.comparator.api.Checks.Result;
+import ol1v3.sodiumconfigpresets.Presets;
+import ol1v3.sodiumconfigpresets.gui.ChoiceDialog;
+import ol1v3.sodiumconfigpresets.gui.NameDialog;
+import ol1v3.sodiumconfigpresets.gui.PresetActions;
+import ol1v3.sodiumconfigpresets.gui.PresetBar;
+import ol1v3.sodiumconfigpresets.gui.PresetBarHolder;
+import ol1v3.sodiumconfigpresets.gui.SavedSettingsScreen;
+import ol1v3.sodiumconfigpresets.gui.Ui;
+import ol1v3.sodiumconfigpresets.iris.IrisBridge;
+import ol1v3.sodiumconfigpresets.preset.Preset;
+import ol1v3.sodiumconfigpresets.sodium.SodiumSettings;
 
 /**
  * This mod's playtest checks, run from a script with `java <name> [argument]` (dev/playtest/README.md). This source
- * set (src/playtest) is only part of dev runs: nothing here is in the release jar. It sees all of the mod's code.
- * Comparator calls {@link #register()} once the test world has loaded.
+ * set (src/playtest) is only part of dev runs: nothing here is in the release jar.
+ *
+ * <p>The buttons are clicked through the screen's own mouse handling, at the place they are drawn, so a check that
+ * passes also shows the click reaches them past Sodium's widgets.
  */
 public final class Checks implements CheckSet {
     @Override
     public void register() {
-        // `java mod_loaded` is built into Comparator. Add one check for each feature you want checked in game:
-        ol1v3.comparator.api.Checks.register("platform", () -> ol1v3.comparator.api.Checks.result(Platform.get() != null,
-            "platform " + (Platform.get() == null ? "missing" : Platform.get().loader())));
+        // java clean  -> no presets, the default choice of saved settings, no delete mode
+        ol1v3.comparator.api.Checks.register("clean", () -> {
+            for (Preset preset : new ArrayList<>(Presets.store().presets())) Presets.delete(preset);
+            Presets.store().rules().reset();
+            Presets.store().saveRules();
+            PresetActions.setDeleteMode(false);
+            return equal("presets", List.of(), names());
+        });
+
+        // java open  -> Sodium's settings screen, with the values that are in effect
+        ol1v3.comparator.api.Checks.register("open", () -> {
+            ConfigManager.CONFIG.resetAllOptionsFromBindings();
+            Ui.setScreen(VideoSettingsScreen.createScreen(null));
+            return result(bar() != null, bar() == null ? "the preset bar is not in Sodium's option list" : "preset bar with " + names(bar()));
+        });
+
+        // java buttons low,high  -> the preset buttons on the open screen, in order ("none" for none)
+        registerWithArgument("buttons", arg -> {
+            PresetBar bar = bar();
+            if (bar == null) return fail("no preset bar on the open screen");
+            return equal("preset buttons", arg.trim().equals("none") ? List.of() : List.of(arg.trim().split("\\s*,\\s*")), names(bar));
+        });
+
+        // java click plus | minus | <preset name>  -> a left click where that button is drawn
+        registerWithArgument("click", arg -> {
+            PresetBar bar = bar();
+            if (bar == null) return fail("no preset bar on the open screen");
+            String what = arg.trim();
+            int index = what.equals("plus") ? 0 : what.equals("minus") ? 1 : 2 + names(bar).indexOf(what);
+            if (index == 1 && names(bar).isEmpty()) return fail("no minus without presets");
+            if (index < 0 || (index >= 2 && !names(bar).contains(what))) return fail("no button " + what + " in " + names(bar));
+            int[] at = bar.center(index);
+            boolean handled = click(Ui.screen(), at[0], at[1]);
+            return result(handled, "clicked " + what + " at " + at[0] + "," + at[1] + (handled ? "" : ": nothing took the click"));
+        });
+
+        // java dialog Overwrite Your Settings?  -> the open dialog's heading
+        registerWithArgument("dialog", arg -> {
+            if (!(Ui.screen() instanceof ChoiceDialog dialog)) return fail("the open screen is " + screenName());
+            return equal("dialog heading", arg.trim(), dialog.heading().getString());
+        });
+
+        // java dialog_says Switching to the low preset  -> text the open dialog's body contains
+        registerWithArgument("dialog_says", arg -> {
+            if (!(Ui.screen() instanceof ChoiceDialog dialog)) return fail("the open screen is " + screenName());
+            String body = dialog.body().getString();
+            return result(body.contains(arg.trim()), "dialog body: " + body);
+        });
+
+        // java dialog_choices Save Into "low" | Save a New Preset | Cancel
+        registerWithArgument("dialog_choices", arg -> {
+            if (!(Ui.screen() instanceof ChoiceDialog dialog)) return fail("the open screen is " + screenName());
+            List<String> labels = dialog.choices().stream().map(c -> c.label().getString()).toList();
+            return equal("choices", List.of(arg.trim().split("\\s*\\|\\s*")), labels);
+        });
+
+        // java choose Switch  -> the dialog button with this label
+        registerWithArgument("choose", arg -> {
+            if (!(Ui.screen() instanceof ChoiceDialog dialog)) return fail("the open screen is " + screenName());
+            for (int i = 0; i < dialog.choices().size(); i++) {
+                if (dialog.choices().get(i).label().getString().equals(arg.trim())) {
+                    dialog.choose(i);
+                    return pass("chose " + arg.trim() + ", now " + screenName());
+                }
+            }
+            return fail("no choice " + arg.trim());
+        });
+
+        // java type low  -> a name into the "save new preset" dialog (shown, not saved yet)
+        registerWithArgument("type", arg -> {
+            if (!(Ui.screen() instanceof NameDialog dialog)) return fail("the open screen is " + screenName());
+            dialog.setName(arg.trim());
+            return equal("typed name", arg.trim(), dialog.name());
+        });
+
+        // java save_name  -> the dialog's Save button
+        ol1v3.comparator.api.Checks.register("save_name", () -> {
+            if (!(Ui.screen() instanceof NameDialog dialog)) return fail("the open screen is " + screenName());
+            dialog.save();
+            return pass("saved, now " + screenName() + ", presets " + names());
+        });
+
+        // java presets low,high  -> the presets on disk
+        registerWithArgument("presets", arg -> {
+            Presets.reload();
+            return equal("presets", arg.trim().equals("none") ? List.of() : List.of(arg.trim().split("\\s*,\\s*")), names());
+        });
+
+        // java set sodium:general.render_distance 8  -> change an option and Apply
+        registerWithArgument("set", arg -> {
+            String[] w = arg.trim().split("\\s+", 2);
+            ConfigManager.CONFIG.resetAllOptionsFromBindings();
+            SodiumSettings.apply(Map.of(w[0], parse(w[1])));
+            Presets.changed();
+            return equal(w[0], String.valueOf(parse(w[1])), String.valueOf(SodiumSettings.current().get(w[0])));
+        });
+
+        // java edit sodium:general.render_distance 8  -> change an option on the screen without applying it
+        registerWithArgument("edit", arg -> {
+            String[] w = arg.trim().split("\\s+", 2);
+            SodiumSettings.edit(Map.of(w[0], parse(w[1])));
+            Presets.changed();
+            return equal(w[0], String.valueOf(parse(w[1])), String.valueOf(SodiumSettings.current().get(w[0])));
+        });
+
+        // java value sodium:general.render_distance 8  -> the value in effect (read back from the game)
+        registerWithArgument("value", arg -> {
+            String[] w = arg.trim().split("\\s+", 2);
+            ConfigManager.CONFIG.resetAllOptionsFromBindings();
+            return equal(w[0], w[1], String.valueOf(SodiumSettings.current().get(w[0])));
+        });
+
+        // java active low | none  -> the preset the current settings are
+        registerWithArgument("active", arg -> {
+            Presets.changed();
+            Preset active = Presets.active();
+            return equal("active preset", arg.trim(), active == null ? "none" : active.name());
+        });
+
+        // java holds low sodium:general.render_distance 8  -> a value in a preset ("absent" when it is not saved, "present" for any value)
+        registerWithArgument("holds", arg -> {
+            String[] w = arg.trim().split("\\s+", 3);
+            Preset preset = Presets.store().byName(w[0]);
+            if (preset == null) return fail("no preset " + w[0]);
+            Object value = preset.options().get(w[1]);
+            if (w[2].equals("present")) return result(value != null, w[0] + " " + w[1] + " is " + (value == null ? "absent" : value));
+            return equal(w[0] + " " + w[1], w[2], value == null ? "absent" : String.valueOf(value));
+        });
+
+        // java deleting true  -> delete mode
+        registerWithArgument("deleting", arg -> equal("delete mode", Boolean.parseBoolean(arg.trim()), PresetActions.deleteMode()));
+
+        // java editor  -> the "which settings get saved" screen, over the open screen
+        ol1v3.comparator.api.Checks.register("editor", () -> {
+            Ui.setScreen(new SavedSettingsScreen(Ui.screen()));
+            return pass("opened over " + screenName());
+        });
+
+        // java editor_saved sodium:general.gui_scale false  -> whether the editor shows a setting as saved
+        registerWithArgument("editor_saved", arg -> {
+            if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
+            String[] w = arg.trim().split("\\s+", 2);
+            if (!editor.knows(w[0])) return fail("the editor has no row for " + w[0]);
+            return equal(w[0] + " saved", Boolean.parseBoolean(w[1]), editor.isSaved(w[0]));
+        });
+
+        // java editor_set sodium:general.gui_scale true  -> tick or clear a setting
+        registerWithArgument("editor_set", arg -> {
+            if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
+            String[] w = arg.trim().split("\\s+", 2);
+            if (!editor.knows(w[0])) return fail("the editor has no row for " + w[0]);
+            editor.set(w[0], Boolean.parseBoolean(w[1]));
+            return equal(w[0] + " saved", Boolean.parseBoolean(w[1]), editor.isSaved(w[0]));
+        });
+
+        // java editor_done  -> the Done button
+        ol1v3.comparator.api.Checks.register("editor_done", () -> {
+            if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
+            editor.close();
+            return pass("closed, now " + screenName());
+        });
+
+        // java shaders ComplementaryReimagined_r5.6.1.zip | off | absent  -> the shader pack in use
+        registerWithArgument("shaders", arg -> equal("shaders", arg.trim(), shaderState()));
+
+        // java shader_option SHADOW_QUALITY 2  -> a pack setting as saved for the pack in use ("default" when unset)
+        registerWithArgument("shader_option", arg -> {
+            String[] w = arg.trim().split("\\s+", 2);
+            Preset.Shaders now = IrisBridge.current();
+            if (now == null || now.options() == null) return fail("no shader pack state");
+            return equal(w[0], w[1], now.options().getOrDefault(w[0], "default"));
+        });
+
+        // java shader_option_set SHADOW_QUALITY 2  -> change a pack setting, as the pack's settings screen would
+        registerWithArgument("shader_option_set", arg -> {
+            String[] w = arg.trim().split("\\s+", 2);
+            Preset.Shaders now = IrisBridge.current();
+            if (now == null || now.pack() == null) return fail("no shader pack in use");
+            Map<String, String> options = new TreeMap<>(now.options() == null ? Map.of() : now.options());
+            options.put(w[0], w[1]);
+            IrisBridge.Result r = IrisBridge.apply(new Preset.Shaders(null, now.pack(), options));
+            Presets.changed();
+            return equal("result", IrisBridge.Result.APPLIED, r);
+        });
+
+        // java shaders_set off | <pack file name>  -> switch the pack, as Iris's pack screen would
+        registerWithArgument("shaders_set", arg -> {
+            boolean off = arg.trim().equals("off");
+            Preset.Shaders now = IrisBridge.current();
+            if (now == null) return fail("no shader mod");
+            IrisBridge.Result r = IrisBridge.apply(new Preset.Shaders(!off, off ? now.pack() : arg.trim(), null));
+            Presets.changed();
+            return result(r == IrisBridge.Result.APPLIED || r == IrisBridge.Result.UNCHANGED, "result " + r + ", shaders now " + shaderState());
+        });
+
+        // java preset_shaders low off  -> what a preset holds about shaders ("nothing", "off", or the pack name)
+        registerWithArgument("preset_shaders", arg -> {
+            String[] w = arg.trim().split("\\s+", 2);
+            Preset preset = Presets.store().byName(w[0]);
+            if (preset == null) return fail("no preset " + w[0]);
+            Preset.Shaders s = preset.shaders();
+            String held = s == null ? "nothing" : s.enabled() == null ? "settings of " + s.pack()
+                : s.enabled() && s.pack() != null ? s.pack() : "off";
+            return equal(w[0] + " shaders", w[1], held);
+        });
+
+        // java ghost_preset  -> a preset "ghost" that wants a shader pack which is not installed
+        ol1v3.comparator.api.Checks.register("ghost_preset", () -> {
+            Presets.store().save("ghost", Presets.captureOptions(), new Preset.Shaders(true, "NotInstalled.zip", null));
+            Presets.changed();
+            return result(Presets.store().byName("ghost") != null, "presets " + names());
+        });
+
+        // java preset_shader_option high SHADOW_QUALITY 2
+        registerWithArgument("preset_shader_option", arg -> {
+            String[] w = arg.trim().split("\\s+", 3);
+            Preset preset = Presets.store().byName(w[0]);
+            if (preset == null) return fail("no preset " + w[0]);
+            Map<String, String> options = preset.shaders() == null ? null : preset.shaders().options();
+            return equal(w[0] + " " + w[1], w[2], options == null ? "not saved" : options.getOrDefault(w[1], "default"));
+        });
+    }
+
+    private static String shaderState() {
+        Preset.Shaders now = IrisBridge.current();
+        if (now == null) return "absent";
+        return Boolean.TRUE.equals(now.enabled()) && now.pack() != null ? now.pack() : "off";
+    }
+
+    private static Object parse(String value) {
+        if (value.equals("true") || value.equals("false")) return Boolean.parseBoolean(value);
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return value;
+        }
+    }
+
+    private static String screenName() {
+        Screen screen = Ui.screen();
+        return screen == null ? "no screen" : screen.getClass().getSimpleName();
+    }
+
+    private static List<String> names() {
+        return Presets.store().presets().stream().map(Preset::name).toList();
+    }
+
+    private static List<String> names(PresetBar bar) {
+        return bar.slots().stream().map(s -> s.preset().name()).toList();
+    }
+
+    private static PresetBar bar() {
+        Screen screen = Ui.screen();
+        if (screen == null) return null;
+        for (GuiEventListener child : screen.children()) {
+            if (child instanceof PresetBarHolder holder) return holder.sodium_config_presets$bar();
+        }
+        return null;
+    }
+
+    private static boolean click(Screen screen, int x, int y) {
+        //? if >=1.21.9 {
+        return screen.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0)), false);
+        //?} else {
+        /*return screen.mouseClicked(x, y, 0);
+        *///?}
     }
 }

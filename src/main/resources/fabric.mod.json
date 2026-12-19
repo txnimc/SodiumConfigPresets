@@ -8,15 +8,17 @@
   "contact": { "homepage": "${homepage}" },
   "license": "${license}",
   "icon": "assets/sodium_config_presets/icon.png",
-  "environment": "*",
+  "environment": "client",
   "entrypoints": {
     "main": ["ol1v3.sodiumconfigpresets.platform.fabric.FabricEntry"],
-    "client": ["ol1v3.sodiumconfigpresets.platform.fabric.FabricClientEntry"]
+    "client": ["ol1v3.sodiumconfigpresets.platform.fabric.FabricClientEntry"],
+    "sodium:config_api_user": ["ol1v3.sodiumconfigpresets.sodium.ConfigPage"]
   },
   "mixins": ["sodium_config_presets.mixins.json"],
   "depends": {
     "fabricloader": ">=${fabric_loader}",
     "minecraft": "${mc_range}",
-    "java": ">=${java}"
+    "java": ">=${java}",
+    "sodium": ">=0.8.0"
   }
 }

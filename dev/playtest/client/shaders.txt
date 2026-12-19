@@ -1,0 +1,124 @@
+# Presets with Iris and a shader pack (run through dev/playtest/shaders.py, with Complementary Reimagined r5.10.1):
+# a preset holds whether shaders are on, which pack, and the pack's own settings, and switching restores all three.
+# Leaves no presets behind, shaders on and the pack at its defaults.
+
+hud off
+cmd time set 6000
+cmd weather clear
+cmd tp @a 0.5 -60 0.5 -90 0
+wait 60
+java mod_loaded
+java clean
+java shaders ComplementaryReimagined_r5.10.1.zip
+java set sodium:general.render_distance 12
+
+# shaders on with a changed pack setting -> preset "pretty"
+java shader_option SHADOW_QUALITY default
+java shader_option_set SHADOW_QUALITY 4
+wait 100
+java shader_option SHADOW_QUALITY 4
+java open
+java click plus
+screen name_dialog NameDialog
+java type pretty
+wait 10
+shot 01_save_with_shaders
+java save_name
+java preset_shaders pretty ComplementaryReimagined_r5.10.1.zip
+java preset_shader_option pretty SHADOW_QUALITY 4
+java holds pretty sodium:general.render_distance 12
+java active pretty
+close
+wait 20
+shot 02_world_pretty
+
+# shaders off and a shorter render distance -> preset "fast"
+java shaders_set off
+wait 60
+java shaders off
+java set sodium:general.render_distance 8
+java open
+java active none
+java click plus
+java choose Save a New Preset
+java type fast
+java save_name
+java preset_shaders fast off
+java buttons pretty,fast
+java active fast
+wait 10
+shot 03_two_presets
+close
+wait 20
+shot 04_world_fast
+
+# to "pretty": the pack comes back on with its setting, nothing asked (the settings are a preset's)
+java open
+java click pretty
+screen switched_without_question VideoSettingsScreen
+wait 100
+java shaders ComplementaryReimagined_r5.10.1.zip
+java shader_option SHADOW_QUALITY 4
+java value sodium:general.render_distance 12
+java active pretty
+wait 10
+shot 05_pretty_active
+close
+wait 20
+shot 06_world_pretty_again
+
+# a changed pack setting is an unsaved change
+java shader_option_set SHADOW_QUALITY 1
+wait 100
+java active none
+java open
+java click fast
+java dialog Overwrite Your Settings?
+java dialog_says Switching to the fast preset will discard them.
+java choose Switch
+wait 60
+java shaders off
+java value sodium:general.render_distance 8
+
+# and "pretty" restores the pack setting it was saved with
+java click pretty
+wait 100
+java shaders ComplementaryReimagined_r5.10.1.zip
+java shader_option SHADOW_QUALITY 4
+java active pretty
+
+# the editor has the two shader rows; without "which pack", a preset holds only the pack's settings
+java editor
+java editor_saved shaders:pack true
+java editor_saved shaders:settings true
+java editor_saved iris:shadow_distance true
+wait 10
+shot 07_editor_with_shaders
+java editor_set shaders:pack false
+java editor_done
+java click plus
+java choose Save a New Preset
+java type settings_only
+java save_name
+java preset_shaders settings_only settings of ComplementaryReimagined_r5.10.1.zip
+java preset_shader_option settings_only SHADOW_QUALITY 4
+
+# a preset whose pack is not installed: the other settings apply, and a note says so
+java ghost_preset
+java open
+java click ghost
+java dialog Shader Pack Not Switched
+java dialog_says which is not in your shaderpacks folder
+wait 10
+shot 08_pack_missing
+java choose Ok
+screen note_closed VideoSettingsScreen
+java shaders ComplementaryReimagined_r5.10.1.zip
+
+# put everything back
+java clean
+java shader_option_set SHADOW_QUALITY 2
+wait 100
+java set sodium:general.render_distance 12
+close
+logged director_ran /\[playtest\] finished/

@@ -12,6 +12,10 @@ ${icon_key} = "assets/sodium_config_presets/icon.png"
 description = '''${description}'''
 displayTest = "IGNORE_ALL_VERSION"
 
+# Sodium finds the mod's entry on its settings screen here
+[modproperties.${id}]
+"sodium:config_api_user" = "ol1v3.sodiumconfigpresets.sodium.ConfigPage"
+
 [[mixins]]
 config = "sodium_config_presets.mixins.json"
 
@@ -21,3 +25,10 @@ type = "required"
 versionRange = "[${mc},${mc_next})"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.${id}]]
+modId = "sodium"
+type = "required"
+versionRange = "[0.8.0,)"
+ordering = "NONE"
+side = "CLIENT"

@@ -1,1 +1,18 @@
-[]
+[
+  {
+    "from": "Identifier",
+    "to": "ResourceLocation",
+    "when": "<1.21.11"
+  },
+  {
+    "from": "GuiGraphicsExtractor",
+    "to": "GuiGraphics",
+    "when": "<26.1"
+  },
+  {
+    "from": "g.text(",
+    "to": "g.drawString(",
+    "when": "<26.1",
+    "files": "^Draw\\.java$"
+  }
+]

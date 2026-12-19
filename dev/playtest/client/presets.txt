@@ -1,0 +1,168 @@
+# The whole feature on Sodium's settings screen, without a shader mod: save a first preset, a second one, switch
+# (with and without unsaved changes), save into an existing preset, delete, and the editor for what gets saved.
+# Buttons are clicked where they are drawn (java click); options are changed through Sodium's own option objects.
+# Leaves no presets behind and render distance at 12.
+
+hud off
+cmd time set 6000
+cmd weather clear
+cmd tp @a 0.5 -60 0.5 -90 0
+wait 40
+java mod_loaded
+java clean
+java set sodium:general.render_distance 12
+
+# no presets: only the plus, and it asks for a name
+java open
+screen sodium_screen VideoSettingsScreen
+java buttons none
+wait 10
+shot 01_no_presets
+java click plus
+screen name_dialog NameDialog
+java type low
+wait 10
+shot 02_save_new_preset
+java save_name
+screen back_on_sodium VideoSettingsScreen
+java buttons low
+java presets low
+java active low
+java holds low sodium:general.render_distance 12
+java holds low sodium:general.vsync present
+java holds low sodium:general.gui_scale absent
+java holds low sodium:general.gamma absent
+wait 10
+shot 03_one_preset
+
+# other settings, then the plus again: into the existing preset, a new one, or cancel
+java set sodium:general.render_distance 20
+java open
+java active none
+java click plus
+java dialog Save Settings Preset
+java dialog_choices Save Into "low" | Save a New Preset | Cancel
+wait 10
+shot 04_save_question
+java choose Cancel
+screen cancel_goes_back VideoSettingsScreen
+java presets low
+java click plus
+java choose Save a New Preset
+screen name_dialog_again NameDialog
+java type high
+java save_name
+java buttons low,high
+java active high
+java holds high sodium:general.render_distance 20
+wait 10
+shot 05_two_presets
+
+# the settings are a preset's: switching asks nothing
+java click low
+screen switched_without_question VideoSettingsScreen
+java value sodium:general.render_distance 12
+java active low
+wait 10
+shot 06_switched_to_low
+
+# clicking the preset you are on does nothing
+java click low
+screen same_preset_no_dialog VideoSettingsScreen
+
+# settings that are in no preset: switching asks first
+java set sodium:general.render_distance 9
+java open
+java active none
+java click high
+java dialog Overwrite Your Settings?
+java dialog_says You have unsaved changes. Switching to the high preset will discard them.
+wait 10
+shot 07_overwrite_question
+java choose Cancel
+java value sodium:general.render_distance 9
+java click high
+java choose Switch
+screen switched VideoSettingsScreen
+java value sodium:general.render_distance 20
+java active high
+
+# an edit on the screen that was not applied yet is an unsaved change too
+java edit sodium:general.render_distance 5
+java click low
+java dialog Overwrite Your Settings?
+java choose Switch
+java value sodium:general.render_distance 12
+java active low
+
+# save into an existing preset, with two to pick from
+java set sodium:general.render_distance 7
+java open
+java click plus
+java dialog_choices Save Into an Existing Preset | Save a New Preset | Cancel
+java choose Save Into an Existing Preset
+java dialog Save Into Which Preset?
+java dialog_choices low | high | Cancel
+wait 10
+shot 08_pick_existing
+java choose low
+screen saved_into_low VideoSettingsScreen
+java holds low sodium:general.render_distance 7
+java presets low,high
+java active low
+
+# the minus: delete mode, a confirmation for the preset clicked
+java click minus
+java deleting true
+wait 10
+shot 09_delete_mode
+java click high
+java dialog Delete Preset?
+java dialog_says The high preset will be deleted.
+wait 10
+shot 10_delete_confirm
+java choose Cancel
+java presets low,high
+java deleting true
+java click minus
+java deleting false
+java click minus
+java click high
+java choose Delete
+screen deleted VideoSettingsScreen
+java presets low
+java buttons low
+java deleting false
+wait 10
+shot 11_after_delete
+
+# the editor: GUI scale is not saved by default; tick it and the next save holds it
+java editor
+screen editor_open SavedSettingsScreen
+java editor_saved sodium:general.render_distance true
+java editor_saved sodium:general.gui_scale false
+java editor_saved sodium:general.gamma false
+wait 10
+shot 12_editor
+java editor_set sodium:general.gui_scale true
+java editor_set sodium:general.render_distance false
+wait 10
+shot 13_editor_changed
+java editor_done
+screen editor_closed VideoSettingsScreen
+java click plus
+java choose Save a New Preset
+java type custom
+java save_name
+java holds custom sodium:general.gui_scale present
+java holds custom sodium:general.render_distance absent
+java buttons low,custom
+wait 10
+shot 14_three_settings
+
+# the page in Sodium's list opens the editor too
+java clean
+java set sodium:general.render_distance 12
+close
+logged director_ran /\[playtest\] finished/
+

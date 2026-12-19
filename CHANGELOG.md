@@ -2,4 +2,7 @@
 
 ## 0.1.0
 
-- First version.
+- First version
+- Plus and minus buttons on the Sodium heading, a button for each preset below it
+- Presets hold the performance settings of Sodium and of mods in Sodium's menu, and with Iris the shader pack and its settings
+- "Saved Settings" page to pick which settings a preset holds
