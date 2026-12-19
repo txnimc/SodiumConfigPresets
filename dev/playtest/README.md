@@ -50,6 +50,11 @@ Every run fails on: a build error, a mixin that failed to apply, a crash report,
 | `results.json` | client: the director's checks |
 | `shots/*.png` | client: the `shot` screenshots (1280x720) |
 
+A client that cannot finish is not waited for. One that reports a crash or a failed start and stays open (a loader
+that refuses the mods shows an error window and keeps running) is stopped after 20 seconds, one that has not reached
+the test world after `--boot-timeout` (300 s) is stopped, and the whole run gets `--timeout` (900 s; `"timeout"` and
+`"boot_timeout"` in a matrix job). The failed check says which of the three it was.
+
 ## The test world
 
 A superflat world (`versions/<target>/run/saves/playtest`) made by that target's own dedicated server the first time

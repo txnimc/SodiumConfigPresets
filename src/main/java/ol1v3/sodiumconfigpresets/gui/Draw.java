@@ -19,10 +19,13 @@ public final class Draw {
     public final int mouseY;
     public final Font font = Minecraft.getInstance().font;
 
+    /** For playtests, which cannot move the real mouse: where the mod's widgets take the pointer to be, or null. */
+    public static int[] pointer;
+
     public Draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         this.g = g;
-        this.mouseX = mouseX;
-        this.mouseY = mouseY;
+        this.mouseX = pointer != null ? pointer[0] : mouseX;
+        this.mouseY = pointer != null ? pointer[1] : mouseY;
     }
 
     public boolean hover(int x1, int y1, int x2, int y2) {
@@ -107,7 +110,10 @@ public final class Draw {
         g.setTooltipForNextFrame(font, text, mouseX, mouseY);
         //?} else {
         /*Screen screen = Minecraft.getInstance().screen;
-        if (screen != null) screen.setTooltipForNextRenderPass(text);
+        if (screen == null) return;
+        int x = mouseX, y = mouseY;
+        screen.setTooltipForNextRenderPass(font.split(text, 200), (screenWidth, screenHeight, mx, my, width, height) ->
+            net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE.positionTooltip(screenWidth, screenHeight, x, y, width, height), true);
         *///?}
     }
 }

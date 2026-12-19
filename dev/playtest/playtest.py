@@ -627,6 +627,40 @@ def run_server(target: str, script: Path | None, fresh: bool, boot_timeout: floa
     return finish(target, "server", script, out, checks, problems(text, props["mod.id"], props["mod.group"]), t0)
 
 
+CRASH_GRACE = 20  # seconds a game that reported a crash or a failed start gets to close by itself
+
+
+def wait_client(game: "Game", timeout: float, boot_timeout: float) -> dict | None:
+    """Waits until the client has closed itself (the director closes it when the script ends). A game that will never
+    get there is not waited for: one that reported a crash or a failed start and stayed open (a loader that refuses
+    the mods shows an error window and keeps running) is given CRASH_GRACE seconds, one that has not reached the test
+    world gets boot_timeout, and the whole run gets timeout. Returns the failed check when the game has to be stopped."""
+    start = time.time()
+    seen = 0
+    loaded = False
+    failure = None
+    failed_at = 0.0
+    while game.proc.poll() is None:
+        with game.lock:
+            new = game.lines[seen:]
+            seen = len(game.lines)
+        for line in new:
+            if "[playtest] world loaded" in line:
+                loaded = True
+            if failure is None and CRASH.search(line):
+                failure, failed_at = line.strip(), time.time()
+        now = time.time()
+        if failure is not None and now - failed_at > CRASH_GRACE:
+            return {"name": "start" if not loaded else "crash", "pass": False,
+                    "detail": f"the game reported a failure and stayed open, stopped it after {CRASH_GRACE} s: {failure[:300]}"}
+        if not loaded and now - start > boot_timeout:
+            return {"name": "boot", "pass": False, "detail": f"the game had not reached the test world after {int(boot_timeout)} s: stopped it"}
+        if now - start > timeout:
+            return {"name": "timeout", "pass": False, "detail": f"the game was still running after {int(timeout)} s: stopped it"}
+        time.sleep(0.25)
+    return None
+
+
 def run_client(target: str, script: Path | None, xvfb: bool, timeout: float, boot_timeout: float, fresh: bool) -> dict:
     props = gradle_properties()
     mc = mc_of(target)
@@ -660,8 +694,9 @@ def run_client(target: str, script: Path | None, xvfb: bool, timeout: float, boo
         tile = (f"-Dcomparator.playtest.tile={slot}/{TILE_COUNT}",) if slot is not None else ()
         game = Game(target, "client", values, out / "game.log", xvfb=xvfb, jvm_args=tile)
         checks: list[dict] = []
-        if not game.wait_exit(timeout):
-            checks.append({"name": "timeout", "pass": False, "detail": f"the game was still running after {int(timeout)} s: stopped it"})
+        stopped = wait_client(game, timeout, boot_timeout)
+        if stopped:
+            checks.append(stopped)
             game.kill(pid_file)
         game.close()
     finally:
@@ -744,8 +779,8 @@ def matrix(tier: str, xvfb: bool, parallel: int, tile: bool = True, only: list[s
         with locks[t]:
             try:
                 if job["mode"] == "server":
-                    return run_server(t, script, job.get("fresh", False), job.get("boot_timeout", 1800))
-                return run_client(t, script, xvfb or job.get("xvfb", False), job.get("timeout", 900), job.get("boot_timeout", 1800), job.get("fresh", False))
+                    return run_server(t, script, job.get("fresh", False), job.get("boot_timeout", 300))
+                return run_client(t, script, xvfb or job.get("xvfb", False), job.get("timeout", 900), job.get("boot_timeout", 300), job.get("fresh", False))
             except Exception as e:  # one broken job must not take the others down
                 return {"target": t, "mode": job["mode"], "script": str(script) if script else None, "passed": False,
                         "seconds": 0, "checks": [{"name": "runner", "pass": False, "detail": repr(e)}]}
@@ -787,9 +822,9 @@ def main() -> int:
         p.add_argument("--target", default=None, help="e.g. 26.4.1-fabric (default: the active Stonecutter target)")
         p.add_argument("--script", type=Path, default=None, help=f"default: dev/playtest/{name}/smoke.txt")
         p.add_argument("--fresh", action="store_true", help="make a new test world")
-        p.add_argument("--boot-timeout", type=float, default=1800, help="seconds for the game to start")
+        p.add_argument("--boot-timeout", type=float, default=300, help="seconds for the server to say Done, or the client to reach the test world")
         if name == "client":
-            p.add_argument("--timeout", type=float, default=2400, help="seconds for the whole client run")
+            p.add_argument("--timeout", type=float, default=900, help="seconds for the whole client run")
             p.add_argument("--xvfb", action="store_true", help="run under xvfb-run (headless Linux)")
         else:
             p.add_argument("--keep-open", type=float, default=0, help="seconds to keep the server up after the script")

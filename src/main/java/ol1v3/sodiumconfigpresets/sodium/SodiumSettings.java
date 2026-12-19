@@ -34,8 +34,20 @@ public final class SodiumSettings {
     public record ModInfo(String id, String name, int color, List<PageInfo> pages) {
     }
 
+    private static boolean warned;
+
+    /**
+     * The option's id. Sodium keeps it in a private field, read through an accessor; on a Sodium where that field is
+     * gone the accessor is not applied, and the option goes by its name instead, so the game still starts and presets
+     * still work.
+     */
     public static String id(Option option) {
-        return ((OptionAccessor) option).sodium_config_presets$id().toString();
+        if (option instanceof OptionAccessor accessor) return accessor.sodium_config_presets$id().toString();
+        if (!warned) {
+            warned = true;
+            SodiumConfigPresets.LOG.warn("This Sodium keeps its option ids somewhere else: presets go by the options' names");
+        }
+        return "name:" + option.getName().getString().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
     }
 
     private static void each(BiConsumer<ModOptions, StatefulOption<?>> visitor) {

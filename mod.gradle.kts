@@ -28,3 +28,9 @@ val t = extra["target"] as ModTarget
 //         t.modConfiguration("implementation")("net.fabricmc.fabric-api:fabric-api:${t.prop("deps.fabric_api")}")
 //     }
 // }
+
+dependencies {
+    // the unit tests read and write preset files with Gson, which the game brings at run time but which is not on
+    // the test classpath of every toolchain
+    "testImplementation"("com.google.code.gson:gson:2.11.0")
+}

@@ -58,6 +58,18 @@ java holds high sodium:general.render_distance 20
 wait 10
 shot 05_two_presets
 
+# hover: the highlight and the tooltip of each kind of button
+java hover plus
+wait 10
+shot 05a_hover_plus
+java hover low
+wait 10
+shot 05b_hover_preset
+java hover minus
+wait 10
+shot 05c_hover_minus
+java hover off
+
 # the settings are a preset's: switching asks nothing
 java click low
 screen switched_without_question VideoSettingsScreen
@@ -116,6 +128,10 @@ java click minus
 java deleting true
 wait 10
 shot 09_delete_mode
+java hover high
+wait 10
+shot 09a_delete_hover
+java hover off
 java click high
 java dialog Delete Preset?
 java dialog_says The high preset will be deleted.

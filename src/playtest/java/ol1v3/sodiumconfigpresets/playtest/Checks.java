@@ -78,6 +78,23 @@ public final class Checks implements CheckSet {
             return result(handled, "clicked " + what + " at " + at[0] + "," + at[1] + (handled ? "" : ": nothing took the click"));
         });
 
+        // java hover plus | minus | <preset name> | off  -> draws as if the pointer were on that button (for a screenshot)
+        registerWithArgument("hover", arg -> {
+            String what = arg.trim();
+            if (what.equals("off")) {
+                ol1v3.sodiumconfigpresets.gui.Draw.pointer = null;
+                return pass("pointer released");
+            }
+            PresetBar bar = bar();
+            if (bar == null) return fail("no preset bar on the open screen");
+            int index = what.equals("plus") ? 0 : what.equals("minus") ? 1 : 2 + names(bar).indexOf(what);
+            if (index < 0 || (index >= 2 && !names(bar).contains(what))) return fail("no button " + what + " in " + names(bar));
+            int[] at = bar.center(index);
+            ol1v3.sodiumconfigpresets.gui.Draw.pointer = at;
+            boolean over = index == 0 ? bar.overPlus(at[0], at[1]) : index == 1 ? bar.overMinus(at[0], at[1]) : bar.slotAt(at[0], at[1]) != null;
+            return result(over, "pointer at " + at[0] + "," + at[1] + (over ? "" : ": the button is not there"));
+        });
+
         // java dialog Overwrite Your Settings?  -> the open dialog's heading
         registerWithArgument("dialog", arg -> {
             if (!(Ui.screen() instanceof ChoiceDialog dialog)) return fail("the open screen is " + screenName());
