@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Right click a preset to rename it
+- Gear button on the Sodium heading opens the saved settings, once a preset exists
+- No entry of its own in Sodium's mod list anymore
+
 ## 0.1.1
 
 - Fixed the plus, minus, preset and dialog buttons not reacting to clicks on Minecraft 26.4.1

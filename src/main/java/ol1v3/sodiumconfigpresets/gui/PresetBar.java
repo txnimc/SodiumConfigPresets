@@ -14,8 +14,9 @@ import ol1v3.sodiumconfigpresets.Presets;
 import ol1v3.sodiumconfigpresets.preset.Preset;
 
 /**
- * What the mod adds to the option list of Sodium's settings screen: the plus and minus on the "Sodium" heading and,
- * below it, one button for each preset. It is a child of Sodium's list widget (added by OptionListWidgetMixin), so
+ * What the mod adds to the option list of Sodium's settings screen: on the "Sodium" heading the plus and, once there
+ * is a preset, the minus and the gear (which settings a preset holds); below it, one button for each preset (a right
+ * click renames it). It is a child of Sodium's list widget (added by OptionListWidgetMixin), so
  * it scrolls and clips with the list; the list leaves {@link #rowsHeight()} of room under the heading for the
  * preset buttons.
  */
@@ -23,6 +24,9 @@ public final class PresetBar implements Renderable, GuiEventListener {
     public static final int GAP = 3;
     private static final int HEADER_BUTTON = 14;
     private static final int COLUMNS = 4;
+    private static final long HINT_DELAY_MS = 600;
+    private static String restName;
+    private static long restSince;
     private static final String[] TRASH = {
         "...###...",
         "#########",
@@ -33,6 +37,18 @@ public final class PresetBar implements Renderable, GuiEventListener {
         ".##.#.##.",
         ".##.#.##.",
         ".#######.",
+    };
+
+    private static final String[] GEAR = {
+        "....#....",
+        ".#.###.#.",
+        "..#####..",
+        ".###.###.",
+        "###...###",
+        ".###.###.",
+        "..#####..",
+        ".#.###.#.",
+        "....#....",
     };
 
     /** A preset button's place, relative to the top of the heading and before scrolling. */
@@ -103,6 +119,10 @@ public final class PresetBar implements Renderable, GuiEventListener {
         return plusX() - 2 - HEADER_BUTTON;
     }
 
+    private int gearX() {
+        return minusX() - 2 - HEADER_BUTTON;
+    }
+
     private boolean hasMinus() {
         return !slots.isEmpty();
     }
@@ -128,6 +148,11 @@ public final class PresetBar implements Renderable, GuiEventListener {
         return hasMinus() && !yielding() && overHeader(mx, my) && mx >= minusX() && mx < minusX() + HEADER_BUTTON;
     }
 
+    /** The gear is there whenever the minus is: with at least one preset. */
+    public boolean overGear(double mx, double my) {
+        return hasMinus() && !yielding() && overHeader(mx, my) && mx >= gearX() && mx < gearX() + HEADER_BUTTON;
+    }
+
     public Slot slotAt(double mx, double my) {
         if (!visible(my)) return null;
         for (Slot slot : slots) {
@@ -135,6 +160,11 @@ public final class PresetBar implements Renderable, GuiEventListener {
             if (mx >= sx && mx < sx + slot.width() && my >= sy && my < sy + slot.height()) return slot;
         }
         return null;
+    }
+
+    /** Screen position of the middle of the gear: for tests. */
+    public int[] gearCenter() {
+        return new int[] {gearX() + HEADER_BUTTON / 2, top() + entryHeight / 2};
     }
 
     /** Screen position of the middle of the plus (0), the minus (1) or a preset button (2 and up): for tests. */
@@ -147,10 +177,17 @@ public final class PresetBar implements Renderable, GuiEventListener {
 
     @Override
     public boolean isMouseOver(double mx, double my) {
-        return overPlus(mx, my) || overMinus(mx, my) || slotAt(mx, my) != null;
+        return overPlus(mx, my) || overMinus(mx, my) || overGear(mx, my) || slotAt(mx, my) != null;
     }
 
     private boolean pressed(double mx, double my, int button) {
+        if (Ui.rightButton(button)) {
+            Slot slot = slotAt(mx, my);
+            if (slot == null || PresetActions.deleteMode()) return false;
+            Ui.clickSound();
+            PresetActions.rename(screen, slot.preset());
+            return true;
+        }
         if (!Ui.leftButton(button)) return false;
         if (overPlus(mx, my)) {
             Ui.clickSound();
@@ -162,6 +199,11 @@ public final class PresetBar implements Renderable, GuiEventListener {
             PresetActions.minus();
             return true;
         }
+        if (overGear(mx, my)) {
+            Ui.clickSound();
+            PresetActions.gear(screen);
+            return true;
+        }
         Slot slot = slotAt(mx, my);
         if (slot != null) {
             Ui.clickSound();
@@ -169,6 +211,16 @@ public final class PresetBar implements Renderable, GuiEventListener {
             return true;
         }
         return false;
+    }
+
+    /** Whether the mouse has stayed on this preset's button for a moment. Kept across rebuilds of the bar. */
+    private static boolean restingOn(String name) {
+        long now = System.currentTimeMillis();
+        if (!name.equals(restName)) {
+            restName = name;
+            restSince = now;
+        }
+        return now - restSince >= HINT_DELAY_MS;
     }
 
     private void draw(Draw d) {
@@ -193,11 +245,18 @@ public final class PresetBar implements Renderable, GuiEventListener {
                 int mcx = mx + HEADER_BUTTON / 2;
                 d.fill(mcx - 4, cy - 1, mcx + 4, cy + 1, overMinus || deleting ? Ui.TEXT : color);
                 if (overMinus) d.tooltip(deleting ? Ui.text("tooltip.minus.stop", "Stop deleting") : Ui.text("tooltip.minus", "Delete a preset"));
+
+                boolean overGear = overGear(d.mouseX, d.mouseY);
+                int gx = gearX();
+                if (overGear) d.fill(gx, top + 2, gx + HEADER_BUTTON, top + entryHeight - 2, Ui.HIGHLIGHT);
+                d.icon(GEAR, gx + (HEADER_BUTTON - GEAR[0].length()) / 2, cy - GEAR.length / 2, overGear ? Ui.TEXT : color);
+                if (overGear) d.tooltip(Ui.text("tooltip.gear", "Choose which settings presets save"));
             }
         }
 
         Preset active = deleting ? null : Presets.active();
         Slot hovered = slotAt(d.mouseX, d.mouseY);
+        if (hovered == null || deleting) restName = null;
         for (Slot slot : slots) {
             int sx = x + slot.x(), sy = top + slot.y(), ex = sx + slot.width(), ey = sy + slot.height();
             boolean hover = slot == hovered;
@@ -220,7 +279,11 @@ public final class PresetBar implements Renderable, GuiEventListener {
             } else {
                 d.centered(label, sx + slot.width() / 2, textY, isActive ? Ui.TEXT : hover ? Ui.THEME_LIGHT : color);
                 if (isActive) d.fill(sx, ey - 1, ex, ey, Ui.THEME);
-                if (hover) d.border(sx, sy, ex, ey, Ui.PANEL_BORDER);
+                if (hover) {
+                    d.border(sx, sy, ex, ey, Ui.PANEL_BORDER);
+                    // only when the mouse rests on it, so the hint is not in the way of a click on its neighbour
+                    if (restingOn(slot.preset().name())) d.tooltip(Ui.text("tooltip.preset", "Right click to rename"));
+                }
             }
         }
     }

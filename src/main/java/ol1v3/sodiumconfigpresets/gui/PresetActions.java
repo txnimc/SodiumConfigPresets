@@ -68,6 +68,21 @@ public final class PresetActions {
         Ui.setScreen(screen);
     }
 
+    /** A right click on a preset button: asks for its new name. */
+    public static void rename(Screen screen, Preset preset) {
+        if (deleteMode()) return;
+        Ui.setScreen(new NameDialog(screen, preset, name -> {
+            Presets.rename(preset, name);
+            Ui.setScreen(screen);
+        }));
+    }
+
+    /** The gear: the screen where you choose which settings a preset holds. */
+    public static void gear(Screen screen) {
+        deleteMode = false;
+        Ui.setScreen(new SavedSettingsScreen(screen));
+    }
+
     /** The minus: turns delete mode on or off. */
     public static void minus() {
         deleteMode = !deleteMode;

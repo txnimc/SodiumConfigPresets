@@ -128,6 +128,34 @@ public final class PresetStore {
         return byName(name);
     }
 
+    /**
+     * Gives a preset another name, keeping its place in the row and what it holds. Returns the renamed preset, or
+     * null when the name is empty or another preset already has it (other capitals of its own name are fine).
+     */
+    public Preset rename(Preset preset, String name) {
+        name = name.trim();
+        Preset mine = byName(preset.name());
+        Preset taken = name.isEmpty() ? null : byName(name);
+        if (mine == null || name.isEmpty() || (taken != null && taken != mine)) return null;
+        if (mine.name().equals(name)) return mine;
+        Path old = files.get(mine);
+        // the file is named after the preset, so it moves too
+        Path file = old;
+        if (old == null || !old.getFileName().toString().replaceFirst("(_\\d+)?\\.json$", "").equals(Preset.fileName(name))) {
+            file = freeFile(Preset.fileName(name));
+        }
+        write(file, GSON.toJson(mine.withName(name).toJson()));
+        if (old != null && !old.equals(file) && Files.isRegularFile(file)) {
+            try {
+                Files.deleteIfExists(old);
+            } catch (IOException e) {
+                log.accept("Could not delete preset file " + old.getFileName() + ": " + e);
+            }
+        }
+        load();
+        return byName(name);
+    }
+
     public void delete(Preset preset) {
         // by name: the caller may hold the object from before the files were last read
         Preset mine = byName(preset.name());

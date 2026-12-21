@@ -2,9 +2,9 @@
 
 Config Presets adds presets to Sodium's video settings: save the settings you have as "low" or "high" (or anything you like) and switch between them with one click, instead of going through the menu option by option.
 
-A plus button on the "Sodium" heading saves your current settings as a preset. Each preset becomes a button right under the heading: click it and all of its settings are applied. If you changed something that is in none of your presets, you are asked first, so nothing is lost by a stray click. The minus button puts the presets into delete mode.
+A plus button on the "Sodium" heading saves your current settings as a preset. Each preset becomes a button right under the heading: click it and all of its settings are applied. If you changed something that is in none of your presets, you are asked first, so nothing is lost by a stray click. The minus button puts the presets into delete mode, and a right click on a preset renames it.
 
-A preset holds the settings that affect performance, from Sodium and from every mod that adds its options to Sodium's menu, and with Iris also whether shaders are on, which shader pack, and the pack's own settings. Things like GUI scale, brightness and fullscreen stay as they are when you switch. You can pick exactly which settings get saved from the "Saved Settings" page in Sodium's menu.
+A preset holds the settings that affect performance, from Sodium and from every mod that adds its options to Sodium's menu, and with Iris also whether shaders are on, which shader pack, and the pack's own settings. Things like GUI scale, brightness and fullscreen stay as they are when you switch. You can pick exactly which settings get saved with the gear button next to the minus.
 
 Presets are plain files in `config/sodium_config_presets/presets`, so a modpack can ship its own.
 

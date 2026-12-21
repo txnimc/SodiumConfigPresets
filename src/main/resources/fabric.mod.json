@@ -11,8 +11,7 @@
   "environment": "client",
   "entrypoints": {
     "main": ["ol1v3.sodiumconfigpresets.platform.fabric.FabricEntry"],
-    "client": ["ol1v3.sodiumconfigpresets.platform.fabric.FabricClientEntry"],
-    "sodium:config_api_user": ["ol1v3.sodiumconfigpresets.sodium.ConfigPage"]
+    "client": ["ol1v3.sodiumconfigpresets.platform.fabric.FabricClientEntry"]
   },
   "mixins": ["sodium_config_presets.mixins.json"],
   "depends": {

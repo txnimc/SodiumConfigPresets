@@ -41,6 +41,36 @@ class PresetStoreTest {
     }
 
     @Test
+    void renameKeepsPlaceAndValuesAndMovesTheFile(@TempDir Path dir) {
+        PresetStore store = new PresetStore(dir, log::add);
+        store.load();
+        store.save("low", Map.of("a:x", 1), new Preset.Shaders(true, "P.zip", Map.of("K", "v")));
+        store.save("high", Map.of("a:x", 2), null);
+
+        assertNull(store.rename(store.byName("low"), "HIGH"), "another preset has that name");
+        assertNull(store.rename(store.byName("low"), "  "), "empty");
+        assertEquals(List.of("low", "high"), names(store));
+
+        Preset renamed = store.rename(store.byName("low"), " Quality ");
+        assertNotNull(renamed);
+        assertEquals(List.of("Quality", "high"), names(store));
+        assertEquals(1, renamed.options().get("a:x"));
+        assertEquals(new Preset.Shaders(true, "P.zip", Map.of("K", "v")), renamed.shaders());
+        assertTrue(Files.isRegularFile(dir.resolve("presets").resolve("quality.json")));
+        assertFalse(Files.exists(dir.resolve("presets").resolve("low.json")));
+
+        // other capitals of its own name: same file
+        assertNotNull(store.rename(store.byName("quality"), "QUALITY"));
+        assertEquals(List.of("QUALITY", "high"), names(store));
+        assertTrue(Files.isRegularFile(dir.resolve("presets").resolve("quality.json")));
+
+        PresetStore again = new PresetStore(dir, log::add);
+        again.load();
+        assertEquals(List.of("QUALITY", "high"), names(again));
+        assertTrue(log.isEmpty(), log.toString());
+    }
+
+    @Test
     void deleteRemovesTheFile(@TempDir Path dir) {
         PresetStore store = new PresetStore(dir, log::add);
         store.load();

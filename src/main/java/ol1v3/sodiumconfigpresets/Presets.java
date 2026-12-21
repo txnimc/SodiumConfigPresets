@@ -71,6 +71,13 @@ public final class Presets {
         return preset;
     }
 
+    /** Null when the name is empty or taken by another preset. */
+    public static Preset rename(Preset preset, String name) {
+        Preset renamed = store().rename(preset, name);
+        changed();
+        return renamed;
+    }
+
     public static void delete(Preset preset) {
         store().delete(preset);
         changed();

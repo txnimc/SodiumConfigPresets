@@ -68,8 +68,11 @@ java hover plus
 wait 10
 shot 05a_hover_plus
 java hover low
-wait 10
+wait 4
 shot 05b_hover_preset
+# the rename hint only shows once the mouse rests on the button
+wait 20
+shot 05b2_hover_preset_hint
 java hover minus
 wait 10
 shot 05c_hover_minus
@@ -181,8 +184,51 @@ java buttons low,custom
 wait 10
 shot 14_three_settings
 
-# the page in Sodium's list opens the editor too
+# a right click renames; a name another preset has is refused, other capitals of its own name are fine
+java rclick low
+wait 10
+screen rename_dialog NameDialog
+java name_is low
+java type custom
+java can_save no
+wait 5
+shot 15_rename_taken
+java type LOW
+java can_save yes
+java type Quality
+java can_save yes
+wait 5
+shot 16_rename
+java save_name
+wait 10
+screen renamed VideoSettingsScreen
+java buttons Quality,custom
+java presets Quality,custom
+
+# while deleting, a right click does nothing
+java click minus
+java rclick custom
+wait 5
+screen no_rename_while_deleting VideoSettingsScreen
+java click minus
+
+# the gear is on the heading while there is a preset, and opens the editor; the mod has no entry in Sodium's list
+java gear yes
+java sidebar_entry no
+java hover gear
+wait 5
+shot 17_hover_gear
+java hover off
+java click gear
+wait 10
+screen gear_opens_editor SavedSettingsScreen
+java editor_done
+wait 10
+screen gear_editor_closed VideoSettingsScreen
+
 java clean
+java open
+java gear no
 java set sodium:general.render_distance 12
 close
 logged director_ran /\[playtest\] finished/

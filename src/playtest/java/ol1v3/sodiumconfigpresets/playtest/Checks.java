@@ -66,11 +66,16 @@ public final class Checks implements CheckSet {
             return equal("preset buttons", arg.trim().equals("none") ? List.of() : List.of(arg.trim().split("\\s*,\\s*")), names(bar));
         });
 
-        // java click plus | minus | <preset name>  -> a left click where that button is drawn
+        // java click plus | minus | gear | <preset name>  -> a left click where that button is drawn
         registerWithArgument("click", arg -> {
             PresetBar bar = bar();
             if (bar == null) return fail("no preset bar on the open screen");
             String what = arg.trim();
+            if (what.equals("gear")) {
+                int[] at = bar.gearCenter();
+                if (!bar.overGear(at[0], at[1])) return fail("no gear at " + at[0] + "," + at[1]);
+                return mouseClick(at, "clicked the gear");
+            }
             int index = what.equals("plus") ? 0 : what.equals("minus") ? 1 : 2 + names(bar).indexOf(what);
             if (index == 1 && names(bar).isEmpty()) return fail("no minus without presets");
             if (index < 0 || (index >= 2 && !names(bar).contains(what))) return fail("no button " + what + " in " + names(bar));
@@ -88,12 +93,55 @@ public final class Checks implements CheckSet {
             }
             PresetBar bar = bar();
             if (bar == null) return fail("no preset bar on the open screen");
+            if (what.equals("gear")) {
+                int[] at = bar.gearCenter();
+                ol1v3.sodiumconfigpresets.gui.Draw.pointer = at;
+                return result(bar.overGear(at[0], at[1]), "pointer at " + at[0] + "," + at[1]);
+            }
             int index = what.equals("plus") ? 0 : what.equals("minus") ? 1 : 2 + names(bar).indexOf(what);
             if (index < 0 || (index >= 2 && !names(bar).contains(what))) return fail("no button " + what + " in " + names(bar));
             int[] at = bar.center(index);
             ol1v3.sodiumconfigpresets.gui.Draw.pointer = at;
             boolean over = index == 0 ? bar.overPlus(at[0], at[1]) : index == 1 ? bar.overMinus(at[0], at[1]) : bar.slotAt(at[0], at[1]) != null;
             return result(over, "pointer at " + at[0] + "," + at[1] + (over ? "" : ": the button is not there"));
+        });
+
+        // java rclick <preset name>  -> a right click on that preset's button
+        registerWithArgument("rclick", arg -> {
+            PresetBar bar = bar();
+            if (bar == null) return fail("no preset bar on the open screen");
+            int index = names(bar).indexOf(arg.trim());
+            if (index < 0) return fail("no button " + arg.trim() + " in " + names(bar));
+            return mouseClick(bar.center(2 + index), RIGHT, "right clicked " + arg.trim());
+        });
+
+        // java gear yes | no  -> whether the gear is on the heading
+        registerWithArgument("gear", arg -> {
+            PresetBar bar = bar();
+            if (bar == null) return fail("no preset bar on the open screen");
+            int[] at = bar.gearCenter();
+            return equal("gear shown", arg.trim().equals("yes"), bar.overGear(at[0], at[1]));
+        });
+
+        // java sidebar_entry no  -> whether the mod has an entry of its own in the list at the left of Sodium's screen
+        registerWithArgument("sidebar_entry", arg -> {
+            boolean has = false;
+            for (var mod : ConfigManager.CONFIG.getModOptions()) {
+                if (mod.configId().equals(ol1v3.sodiumconfigpresets.SodiumConfigPresets.MOD_ID)) has = true;
+            }
+            return equal("own entry in Sodium's list", arg.trim().equals("yes"), has);
+        });
+
+        // java name_is low  -> what the name dialog's field holds
+        registerWithArgument("name_is", arg -> {
+            if (!(Ui.screen() instanceof NameDialog dialog)) return fail("the open screen is " + screenName());
+            return equal("name field", arg.trim(), dialog.name());
+        });
+
+        // java can_save yes | no  -> whether the name dialog's Save / Rename button is enabled
+        registerWithArgument("can_save", arg -> {
+            if (!(Ui.screen() instanceof NameDialog dialog)) return fail("the open screen is " + screenName());
+            return equal("save enabled", arg.trim().equals("yes"), dialog.buttons().get(0).enabled());
         });
 
         // java vanilla_click  -> the test's own mouse click, proven on a vanilla button: opens the game's options screen and
@@ -153,7 +201,7 @@ public final class Checks implements CheckSet {
         // java save_name  -> the dialog's Save button
         ol1v3.comparator.api.Checks.register("save_name", () -> {
             if (!(Ui.screen() instanceof NameDialog dialog)) return fail("the open screen is " + screenName());
-            Result clicked = clickButton(dialog, "Save");
+            Result clicked = clickButton(dialog, dialog.buttons().get(0).label().getString());
             return result(clicked.pass(), clicked.detail() + ", presets " + names());
         });
 
@@ -327,6 +375,7 @@ public final class Checks implements CheckSet {
 
     /** The left mouse button's number on this Minecraft version (0 up to 26.3, 1 since). */
     private static final int LEFT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+    private static final int RIGHT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
 
     private static String name(Screen screen) {
         return screen == null ? "none" : screen.getClass().getSimpleName();
@@ -348,6 +397,10 @@ public final class Checks implements CheckSet {
      * The mouse is parked in a corner afterwards, so screenshots show no hover.
      */
     private static Result mouseClick(int[] at, String what) {
+        return mouseClick(at, LEFT, what);
+    }
+
+    private static Result mouseClick(int[] at, int which, String what) {
         try {
             Minecraft mc = Minecraft.getInstance();
             var handler = mc.mouseHandler;
@@ -366,11 +419,11 @@ public final class Checks implements CheckSet {
             button.setAccessible(true);
             moveMouse(move, handler, window, at[0], at[1]);
             //? if >=1.21.9 {
-            button.invoke(handler, window, new MouseButtonInfo(LEFT, 0), 1);
-            button.invoke(handler, window, new MouseButtonInfo(LEFT, 0), 0);
+            button.invoke(handler, window, new MouseButtonInfo(which, 0), 1);
+            button.invoke(handler, window, new MouseButtonInfo(which, 0), 0);
             //?} else {
-            /*button.invoke(handler, window, LEFT, 1, 0);
-            button.invoke(handler, window, LEFT, 0, 0);
+            /*button.invoke(handler, window, which, 1, 0);
+            button.invoke(handler, window, which, 0, 0);
             *///?}
             moveMouse(move, handler, window, 1, 1);
             return pass(what + " at " + at[0] + "," + at[1] + ", now " + screenName());

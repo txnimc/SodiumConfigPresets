@@ -46,6 +46,10 @@ public final class Preset {
         return shaders;
     }
 
+    public Preset withName(String name) {
+        return new Preset(name, order, options, shaders);
+    }
+
     public Preset withValues(Map<String, Object> options, Shaders shaders) {
         return new Preset(name, order, options, shaders);
     }

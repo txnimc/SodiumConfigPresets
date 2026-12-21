@@ -49,6 +49,10 @@ public final class Ui {
         return button == InputConstants.MOUSE_BUTTON_LEFT;
     }
 
+    public static boolean rightButton(int button) {
+        return button == InputConstants.MOUSE_BUTTON_RIGHT;
+    }
+
     public static boolean shiftDown() {
         //? if >=1.21.9 {
         return Minecraft.getInstance().hasShiftDown();

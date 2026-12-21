@@ -6,7 +6,10 @@
   "sodium_config_presets.pack_failed.body": "The shader pack of the %s preset could not be switched (see the log). Every other setting was applied.",
   "sodium_config_presets.pack_missing.body": "The %s preset uses the shader pack %s, which is not in your shaderpacks folder. Every other setting was applied.",
   "sodium_config_presets.pack_missing.title": "Shader Pack Not Switched",
-  "sodium_config_presets.page.saved_settings": "Saved Settings",
+  "sodium_config_presets.rename": "Rename",
+  "sodium_config_presets.rename.body": "A new name for the %s preset. Its settings stay as they are.",
+  "sodium_config_presets.rename.taken": "Another preset already has this name",
+  "sodium_config_presets.rename.title": "Rename Preset",
   "sodium_config_presets.save": "Save",
   "sodium_config_presets.save.body": "Save your current settings into a preset you already have, or as a new preset?",
   "sodium_config_presets.save.into_existing": "Save Into an Existing Preset",
@@ -30,7 +33,9 @@
   "sodium_config_presets.switch.confirm": "Switch",
   "sodium_config_presets.switch.title": "Overwrite Your Settings?",
   "sodium_config_presets.tooltip.delete": "Delete the %s preset",
+  "sodium_config_presets.tooltip.gear": "Choose which settings presets save",
   "sodium_config_presets.tooltip.minus": "Delete a preset",
   "sodium_config_presets.tooltip.minus.stop": "Stop deleting",
-  "sodium_config_presets.tooltip.plus": "Save your settings as a preset"
+  "sodium_config_presets.tooltip.plus": "Save your settings as a preset",
+  "sodium_config_presets.tooltip.preset": "Right click to rename"
 }
