@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- First release
+- Save your Sodium and shader settings as presets with the plus on the Sodium heading, switch with one click
+- Default presets for low-end, mid-range and high-end graphics cards
+- Minecraft 26.4.1, 26.1.2, 1.21.1 and 1.20.1 on Fabric, NeoForge and Forge
+
 ## 0.3.0
 
 - Minecraft 1.20.1 on Fabric (Sodium) and Forge (Embeddium), on the settings screen of Sodium Options API 2.2.0, with Iris or Oculus for shader packs
