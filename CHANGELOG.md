@@ -3,6 +3,8 @@
 ## 0.3.0
 
 - Minecraft 1.20.1 on Fabric (Sodium) and Forge (Embeddium), on the settings screen of Sodium Options API 2.2.0, with Iris or Oculus for shader packs
+- A preset can be the default for low-end, mid-range or high-end graphics cards: the first time the game starts on a computer, the preset for its graphics card is switched to
+- The preset buttons line up with the options under the heading, with a little more room below them
 
 ## 0.2.1
 

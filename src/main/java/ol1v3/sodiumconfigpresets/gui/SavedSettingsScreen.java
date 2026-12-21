@@ -7,8 +7,11 @@ import java.util.Map;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import ol1v3.sodiumconfigpresets.Gpu;
 import ol1v3.sodiumconfigpresets.Presets;
 import ol1v3.sodiumconfigpresets.iris.IrisBridge;
+import ol1v3.sodiumconfigpresets.preset.GpuTier;
+import ol1v3.sodiumconfigpresets.preset.Preset;
 import ol1v3.sodiumconfigpresets.preset.SaveRules;
 import ol1v3.sodiumconfigpresets.sodium.SodiumSettings;
 
@@ -16,14 +19,21 @@ import ol1v3.sodiumconfigpresets.sodium.SodiumSettings;
  * The editor for what a preset saves: every option on Sodium's screen, mod by mod and page by page, each with a
  * tick box, plus the two shader pack parts when Iris is installed. A click on a mod or page line ticks or clears
  * everything under it. Choices are kept as differences from the defaults and written when the screen closes.
+ *
+ * <p>Above them, each preset has a dropdown that makes it the default for low-end, mid-range or high-end graphics
+ * cards (applied when the game first starts on a computer, see {@code Startup}); that is written to the preset's file
+ * at once.
  */
 public final class SavedSettingsScreen extends FlatScreen {
-    private static final int MOD = 0, PAGE = 1, OPTION = 2;
+    private static final int MOD = 0, PAGE = 1, OPTION = 2, HEADING = 3, INFO = 4, DEFAULT = 5;
     private static final int PAD = 12;
+    private static final int CHOICE_HEIGHT = 14;
+    /** The dropdown's choices, in order: null is "not a default". */
+    private static final GpuTier[] CHOICES = {null, GpuTier.LOW, GpuTier.MID, GpuTier.HIGH};
 
     private record Row(int kind, String label, int color, List<String> ids) {
         int height() {
-            return kind == MOD ? 20 : 16;
+            return kind == MOD || kind == HEADING ? 20 : kind == DEFAULT ? 18 : 16;
         }
     }
 
@@ -35,9 +45,20 @@ public final class SavedSettingsScreen extends FlatScreen {
     private List<FormattedCharSequence> hintLines = List.of();
     private int panelX, panelY, panelWidth, panelHeight, listY, listHeight, contentHeight;
     private int scroll;
+    /** The preset whose dropdown is open, or null. */
+    private String open;
+    private int popupX, popupY, popupWidth;
 
     public SavedSettingsScreen(Screen parent) {
         super(parent, Ui.text("saved.title", "Settings Saved in Presets"));
+        List<Preset> presets = Presets.store().presets();
+        if (!presets.isEmpty()) {
+            rows.add(new Row(HEADING, Ui.text("defaults.heading", "Default Preset by Graphics Card").getString(), Ui.THEME_LIGHT, List.of()));
+            Gpu gpu = Gpu.current();
+            rows.add(new Row(INFO, Ui.text("defaults.this_computer", "This computer: %s (%s)", gpu.name().isEmpty() ? "?" : gpu.name(),
+                tierName(gpu.tier())).getString(), Ui.TEXT_DIM, List.of()));
+            for (Preset preset : presets) rows.add(new Row(DEFAULT, preset.name(), Ui.TEXT, List.of()));
+        }
         if (IrisBridge.present()) {
             rows.add(new Row(MOD, Ui.text("saved.shaders", "Shader Pack").getString(), 0xFFF556E2, List.of(SaveRules.SHADER_PACK, SaveRules.SHADER_SETTINGS)));
             rows.add(new Row(OPTION, Ui.text("saved.shaders.pack", "Shaders on or off, and which pack").getString(), Ui.TEXT, List.of(SaveRules.SHADER_PACK)));
@@ -72,6 +93,59 @@ public final class SavedSettingsScreen extends FlatScreen {
     /** Ticks or clears one setting. */
     public void set(String id, boolean saved) {
         rules.set(id, impacts.getOrDefault(id, false), saved);
+    }
+
+    /** "low-end", "mid-range", "high-end". */
+    public static String tierName(GpuTier tier) {
+        return switch (tier) {
+            case LOW -> Ui.text("defaults.low", "low-end").getString();
+            case MID -> Ui.text("defaults.mid", "mid-range").getString();
+            case HIGH -> Ui.text("defaults.high", "high-end").getString();
+        };
+    }
+
+    /** What a dropdown shows for a choice. */
+    public static String choiceName(GpuTier tier) {
+        if (tier == null) return Ui.text("defaults.none", "Not a default").getString();
+        return switch (tier) {
+            case LOW -> Ui.text("defaults.for_low", "Default for low-end users").getString();
+            case MID -> Ui.text("defaults.for_mid", "Default for mid-range users").getString();
+            case HIGH -> Ui.text("defaults.for_high", "Default for high-end users").getString();
+        };
+    }
+
+    // ---- the dropdowns, also for playtests
+
+    /** Where the dropdown of a preset is drawn now (screen coordinates: x1, y1, x2, y2), or null when it is scrolled away. */
+    public int[] dropdownBox(String preset) {
+        int y = listY - scroll;
+        for (Row row : rows) {
+            if (row.kind() == DEFAULT && row.label().equals(preset)) {
+                int right = panelX + panelWidth - PAD - (contentHeight > listHeight ? 6 : 0);
+                int[] box = {right - 6 - boxWidth(), y + 2, right - 6, y + row.height() - 2};
+                return box[1] >= listY && box[3] <= listY + listHeight ? box : null;
+            }
+            y += row.height();
+        }
+        return null;
+    }
+
+    /** The centre of a choice in the open dropdown, or null when no dropdown is open. */
+    public int[] choiceCenter(GpuTier tier) {
+        if (open == null) return null;
+        for (int i = 0; i < CHOICES.length; i++) {
+            if (CHOICES[i] == tier) return new int[] {popupX + popupWidth / 2, popupY + 2 + i * CHOICE_HEIGHT + CHOICE_HEIGHT / 2};
+        }
+        return null;
+    }
+
+    public String openDropdown() {
+        return open;
+    }
+
+    private int boxWidth() {
+        // wide enough for "Default for mid-range users", leaving the rest of the row to the preset's name
+        return Math.min(Math.max(150, font.width(choiceName(GpuTier.MID)) + 22), (panelWidth - PAD * 2) * 3 / 5);
     }
 
     private int savedCount(List<String> ids) {
@@ -120,6 +194,7 @@ public final class SavedSettingsScreen extends FlatScreen {
 
     @Override
     protected boolean scroll(double amount) {
+        open = null;
         scroll -= (int) Math.round(amount * 24);
         clampScroll();
         return true;
@@ -127,11 +202,37 @@ public final class SavedSettingsScreen extends FlatScreen {
 
     @Override
     protected boolean click(double x, double y) {
+        if (open != null) {
+            // a click anywhere closes the dropdown; on a choice it also picks it
+            String preset = open;
+            open = null;
+            int i = (int) Math.floor((y - popupY - 2) / CHOICE_HEIGHT);
+            if (x >= popupX && x < popupX + popupWidth && y >= popupY + 2 && i >= 0 && i < CHOICES.length) {
+                Preset p = Presets.store().byName(preset);
+                if (p != null) Presets.store().setDefaultFor(p, CHOICES[i]);
+                Ui.clickSound();
+            }
+            return true;
+        }
+        for (Row row : rows) {
+            if (row.kind() != DEFAULT) continue;
+            int[] box = dropdownBox(row.label());
+            if (box != null && x >= box[0] && x < box[2] && y >= box[1] && y < box[3]) {
+                open = row.label();
+                popupWidth = box[2] - box[0];
+                popupX = box[0];
+                int popupHeight = CHOICES.length * CHOICE_HEIGHT + 4;
+                popupY = box[3] + popupHeight <= listY + listHeight ? box[3] : box[1] - popupHeight;
+                Ui.clickSound();
+                return true;
+            }
+        }
         int left = panelX + PAD, right = panelX + panelWidth - PAD;
         if (x < left || x >= right || y < listY || y >= listY + listHeight) return false;
         int rowY = listY - scroll;
         for (Row row : rows) {
             if (y >= rowY && y < rowY + row.height()) {
+                if (row.kind() == HEADING || row.kind() == INFO || row.kind() == DEFAULT) return true;
                 toggle(row);
                 Ui.clickSound();
                 return true;
@@ -154,7 +255,7 @@ public final class SavedSettingsScreen extends FlatScreen {
         int rowRight = bar ? right - 6 : right;
         d.fill(left, listY, right, listY + listHeight, 0x50000000);
         d.scissor(left, listY, right, listY + listHeight);
-        boolean inList = d.hover(left, listY, rowRight, listY + listHeight);
+        boolean inList = open == null && d.hover(left, listY, rowRight, listY + listHeight);
         int y = listY - scroll;
         for (Row row : rows) {
             int h = row.height();
@@ -169,13 +270,48 @@ public final class SavedSettingsScreen extends FlatScreen {
             d.fill(right - 3, thumbY, right, thumbY + thumb, 0xFFAAAAAA);
         }
         d.endScissor();
+        if (open != null) drawPopup(d);
+    }
+
+    private void drawPopup(Draw d) {
+        Preset preset = Presets.store().byName(open);
+        GpuTier now = preset == null ? null : preset.defaultFor();
+        int h = CHOICES.length * CHOICE_HEIGHT + 4;
+        d.fill(popupX, popupY, popupX + popupWidth, popupY + h, 0xF0080A0C);
+        d.border(popupX, popupY, popupX + popupWidth, popupY + h, Ui.PANEL_BORDER);
+        for (int i = 0; i < CHOICES.length; i++) {
+            int y = popupY + 2 + i * CHOICE_HEIGHT;
+            if (d.hover(popupX, y, popupX + popupWidth, y + CHOICE_HEIGHT)) d.fill(popupX + 1, y, popupX + popupWidth - 1, y + CHOICE_HEIGHT, Ui.HIGHLIGHT);
+            d.text(d.fit(choiceName(CHOICES[i]), popupWidth - 12), popupX + 6, y + (CHOICE_HEIGHT - d.font.lineHeight) / 2 + 1,
+                CHOICES[i] == now ? Ui.THEME : Ui.TEXT);
+        }
     }
 
     private void drawRow(Draw d, Row row, int left, int y, int right, boolean hover) {
         int h = row.height();
         int saved = savedCount(row.ids());
         int textY = y + (h - d.font.lineHeight) / 2 + 1;
-        if (row.kind() == MOD) {
+        if (row.kind() == HEADING) {
+            d.fill(left, y + 2, right, y + h, 0xB0000000);
+            textY = y + 2 + (h - 2 - d.font.lineHeight) / 2 + 1;
+            d.text(d.fit(row.label(), right - left - 12), left + 6, textY, row.color());
+        } else if (row.kind() == INFO) {
+            d.text(d.fit(row.label(), right - left - 24), left + 12, textY, row.color());
+        } else if (row.kind() == DEFAULT) {
+            Preset preset = Presets.store().byName(row.label());
+            GpuTier tier = preset == null ? null : preset.defaultFor();
+            int bw = boxWidth(), bx = right - 6 - bw, by = y + 2, bh = h - 4;
+            d.text(d.fit(row.label(), bx - left - 24), left + 18, textY, Ui.TEXT);
+            boolean overBox = open == null && d.hover(bx, by, bx + bw, by + bh);
+            d.fill(bx, by, bx + bw, by + bh, overBox ? Ui.BUTTON_HOVER : Ui.BUTTON);
+            d.border(bx, by, bx + bw, by + bh, row.label().equals(open) ? Ui.THEME : 0xFF555555);
+            d.text(d.fit(choiceName(tier), bw - 20), bx + 5, by + (bh - d.font.lineHeight) / 2 + 1, tier == null ? Ui.TEXT_DIM : Ui.TEXT);
+            // a small arrow pointing down
+            int ax = bx + bw - 10, ay = by + bh / 2 - 1;
+            d.fill(ax, ay, ax + 5, ay + 1, Ui.TEXT_DIM);
+            d.fill(ax + 1, ay + 1, ax + 4, ay + 2, Ui.TEXT_DIM);
+            d.fill(ax + 2, ay + 2, ax + 3, ay + 3, Ui.TEXT_DIM);
+        } else if (row.kind() == MOD) {
             d.fill(left, y + 2, right, y + h, 0xB0000000);
             if (hover) d.fill(left, y + 2, right, y + h, Ui.HIGHLIGHT);
             textY = y + 2 + (h - 2 - d.font.lineHeight) / 2 + 1;

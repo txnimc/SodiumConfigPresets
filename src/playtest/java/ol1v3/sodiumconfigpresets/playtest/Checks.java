@@ -52,6 +52,7 @@ public final class Checks implements CheckSet {
             for (Preset preset : new ArrayList<>(Presets.store().presets())) Presets.delete(preset);
             Presets.store().rules().reset();
             Presets.store().saveRules();
+            Presets.store().forgetStartupDefault();
             PresetActions.setDeleteMode(false);
             return equal("presets", List.of(), names());
         });
@@ -310,6 +311,61 @@ public final class Checks implements CheckSet {
             return equal(w[0] + " saved", Boolean.parseBoolean(w[1]), editor.isSaved(w[0]));
         });
 
+        // java gpu  -> the graphics card and its group (always passes; the log shows what this computer is)
+        ol1v3.comparator.api.Checks.register("gpu", () -> {
+            ol1v3.sodiumconfigpresets.Gpu gpu = ol1v3.sodiumconfigpresets.Gpu.current();
+            return result(!gpu.name().isEmpty(), gpu.name() + " / " + gpu.vendor() + (gpu.integrated() ? " (integrated)" : "") + ": " + gpu.tier().key());
+        });
+
+        // java dropdown Quality  -> clicks the "default for" dropdown of a preset in the editor
+        registerWithArgument("dropdown", arg -> {
+            if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
+            int[] box = editor.dropdownBox(arg.trim());
+            if (box == null) return fail("no dropdown for " + arg.trim() + " in view");
+            Result clicked = mouseClick(new int[] {(box[0] + box[2]) / 2, (box[1] + box[3]) / 2}, "clicked the dropdown of " + arg.trim());
+            return result(arg.trim().equals(editor.openDropdown()), clicked.detail() + ", open: " + editor.openDropdown());
+        });
+
+        // java dropdown_choose none | low | mid | high | mine  -> clicks a choice in the open dropdown (mine: this computer's group)
+        registerWithArgument("dropdown_choose", arg -> {
+            if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
+            if (editor.openDropdown() == null) return fail("no dropdown is open");
+            int[] at = editor.choiceCenter(tier(arg));
+            if (at == null) return fail("no choice " + arg.trim());
+            Result clicked = mouseClick(at, "clicked " + arg.trim());
+            return result(editor.openDropdown() == null, clicked.detail());
+        });
+
+        // java default_is Quality mine  -> which graphics cards a preset is the default for (none | low | mid | high | mine)
+        registerWithArgument("default_is", arg -> {
+            String[] w = arg.trim().split("\\s+");
+            Presets.reload();
+            Preset preset = Presets.store().byName(w[0]);
+            if (preset == null) return fail("no preset " + w[0]);
+            ol1v3.sodiumconfigpresets.preset.GpuTier want = tier(w[1]);
+            return equal(w[0] + " is the default for", want == null ? "none" : want.key(), preset.defaultFor() == null ? "none" : preset.defaultFor().key());
+        });
+
+        // java startup  -> as if the game had just started on a new computer: the default preset is applied on the next tick
+        ol1v3.comparator.api.Checks.register("startup", () -> {
+            Presets.store().forgetStartupDefault();
+            ol1v3.sodiumconfigpresets.Startup.again();
+            return pass("startup check runs on the next tick");
+        });
+
+        // java startup_again  -> as if the game had just started again on the same computer (nothing is applied)
+        ol1v3.comparator.api.Checks.register("startup_again", () -> {
+            ol1v3.sodiumconfigpresets.Startup.again();
+            return pass("startup check runs on the next tick");
+        });
+
+        // java startup_applied Quality | none  -> the preset the startup check applied on this computer
+        registerWithArgument("startup_applied", arg -> {
+            String gpu = Presets.store().startupDefaultAppliedFor();
+            boolean mine = ol1v3.sodiumconfigpresets.Gpu.current().renderer().equals(gpu);
+            return equal("applied at startup", arg.trim().equals("none") ? "none" : "yes", mine ? "yes" : "none");
+        });
+
         // java editor_done  -> the Done button
         ol1v3.comparator.api.Checks.register("editor_done", () -> {
             if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
@@ -470,6 +526,12 @@ public final class Checks implements CheckSet {
         double py = (y + 0.5) * w.getScreenHeight() / w.getGuiScaledHeight();
         if (move.getParameterCount() == 5) move.invoke(handler, window, px, py, 0.0, 0.0);
         else move.invoke(handler, window, px, py);
+    }
+
+    private static ol1v3.sodiumconfigpresets.preset.GpuTier tier(String arg) {
+        String a = arg.trim();
+        if (a.equals("mine")) return ol1v3.sodiumconfigpresets.Gpu.current().tier();
+        return ol1v3.sodiumconfigpresets.preset.GpuTier.byKey(a);
     }
 
     private static boolean onSettingsScreen() {

@@ -222,9 +222,42 @@ java hover off
 java click gear
 wait 10
 screen gear_opens_editor SavedSettingsScreen
+
+# each preset's dropdown in the editor makes it the default for one group of graphics cards, one default per group
+java gpu
+java dropdown Quality
+wait 5
+shot 18_dropdown_open
+java dropdown_choose mine
+java default_is Quality mine
+java dropdown custom
+java dropdown_choose mine
+java default_is custom mine
+java default_is Quality none
+java dropdown Quality
+java dropdown_choose mine
+java default_is Quality mine
+java default_is custom none
+wait 5
+shot 19_default_set
 java editor_done
 wait 10
 java settings_screen gear_editor_closed
+
+# the default for this computer's graphics card is applied once, when the game has loaded on a new computer
+close
+java holds Quality sodium:general.render_distance 7
+java set sodium:general.render_distance 5
+java startup
+wait 20
+java value sodium:general.render_distance 7
+java startup_applied Quality
+# and not again on the same computer: the player's own changes stay
+java set sodium:general.render_distance 5
+java startup_again
+wait 20
+java value sodium:general.render_distance 5
+java open
 
 java clean
 java open

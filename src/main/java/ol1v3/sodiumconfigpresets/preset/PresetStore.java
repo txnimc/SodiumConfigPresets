@@ -156,6 +156,63 @@ public final class PresetStore {
         return byName(name);
     }
 
+    /** The preset that is the default for these graphics cards, or null. */
+    public Preset defaultFor(GpuTier tier) {
+        for (Preset preset : presets) if (preset.defaultFor() == tier) return preset;
+        return null;
+    }
+
+    /**
+     * Makes a preset the default for these graphics cards (null: for none). Each group has one default, so the preset
+     * that was the default for it before stops being it.
+     */
+    public void setDefaultFor(Preset preset, GpuTier tier) {
+        Preset mine = byName(preset.name());
+        if (mine == null || mine.defaultFor() == tier) return;
+        if (tier != null) {
+            Preset before = defaultFor(tier);
+            if (before != null && files.get(before) != null) write(files.get(before), GSON.toJson(before.withDefaultFor(null).toJson()));
+        }
+        Path file = files.get(mine);
+        if (file != null) write(file, GSON.toJson(mine.withDefaultFor(tier).toJson()));
+        load();
+    }
+
+    private Path startupFile() {
+        return folder.resolve("startup_default.json");
+    }
+
+    /**
+     * The graphics card the startup default was last applied for, or null when it never was. Kept apart from the
+     * presets so that it says which computer it was on: a modpack that ships this file by mistake made on another
+     * card still gets its default applied.
+     */
+    public String startupDefaultAppliedFor() {
+        if (!Files.isRegularFile(startupFile())) return null;
+        try {
+            JsonObject json = JsonParser.parseString(Files.readString(startupFile(), StandardCharsets.UTF_8)).getAsJsonObject();
+            return json.has("gpu") && json.get("gpu").isJsonPrimitive() ? json.get("gpu").getAsString() : null;
+        } catch (RuntimeException | IOException e) {
+            log.accept("Could not read startup_default.json: " + e);
+            return null;
+        }
+    }
+
+    public void startupDefaultApplied(String gpu, String preset) {
+        JsonObject json = new JsonObject();
+        json.addProperty("gpu", gpu);
+        if (preset != null) json.addProperty("preset", preset);
+        write(startupFile(), GSON.toJson(json));
+    }
+
+    public void forgetStartupDefault() {
+        try {
+            Files.deleteIfExists(startupFile());
+        } catch (IOException e) {
+            log.accept("Could not delete startup_default.json: " + e);
+        }
+    }
+
     public void delete(Preset preset) {
         // by name: the caller may hold the object from before the files were last read
         Preset mine = byName(preset.name());

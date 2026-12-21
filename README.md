@@ -6,7 +6,7 @@ A plus button on the "Sodium" heading saves your current settings as a preset. E
 
 A preset holds the settings that affect performance, from Sodium and from every mod that adds its options to Sodium's menu, and with Iris also whether shaders are on, which shader pack, and the pack's own settings. Things like GUI scale, brightness and fullscreen stay as they are when you switch. You can pick exactly which settings get saved with the gear button next to the minus.
 
-Presets are plain files in `config/sodium_config_presets/presets`, so a modpack can ship its own.
+Presets are plain files in `config/sodium_config_presets/presets`, so a modpack can ship its own. In the gear screen, each preset can be made the default for low-end, mid-range or high-end graphics cards: the first time the game starts on a computer, the preset for its graphics card is switched to, so players get sensible settings without touching the menu. The graphics card is judged from its name alone (built-in and laptop graphics rank lower than desktop cards), and the default is applied once, never over a player's own changes.
 
 | Minecraft | Loaders |
 |---|---|

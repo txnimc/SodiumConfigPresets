@@ -19,12 +19,18 @@ public final class Preset {
     private final int order;
     private final Map<String, Object> options;
     private final Shaders shaders;
+    private final GpuTier defaultFor;
 
     public Preset(String name, int order, Map<String, Object> options, Shaders shaders) {
+        this(name, order, options, shaders, null);
+    }
+
+    public Preset(String name, int order, Map<String, Object> options, Shaders shaders, GpuTier defaultFor) {
         this.name = name;
         this.order = order;
         this.options = Collections.unmodifiableMap(new LinkedHashMap<>(options));
         this.shaders = shaders;
+        this.defaultFor = defaultFor;
     }
 
     public String name() {
@@ -46,12 +52,24 @@ public final class Preset {
         return shaders;
     }
 
+    /**
+     * The graphics cards this preset is applied for when the game first starts on a computer (see
+     * {@link GpuTier}); null when it is no one's default.
+     */
+    public GpuTier defaultFor() {
+        return defaultFor;
+    }
+
     public Preset withName(String name) {
-        return new Preset(name, order, options, shaders);
+        return new Preset(name, order, options, shaders, defaultFor);
     }
 
     public Preset withValues(Map<String, Object> options, Shaders shaders) {
-        return new Preset(name, order, options, shaders);
+        return new Preset(name, order, options, shaders, defaultFor);
+    }
+
+    public Preset withDefaultFor(GpuTier tier) {
+        return new Preset(name, order, options, shaders, tier);
     }
 
     /**
@@ -68,6 +86,7 @@ public final class Preset {
         JsonObject json = new JsonObject();
         json.addProperty("name", name);
         json.addProperty("order", order);
+        if (defaultFor != null) json.addProperty("default_for", defaultFor.key());
         JsonObject values = new JsonObject();
         options.forEach((id, value) -> {
             if (value instanceof Boolean b) values.addProperty(id, b);
@@ -121,7 +140,9 @@ public final class Preset {
             }
             if (enabled != null || packOptions != null) shaders = new Shaders(enabled, pack, packOptions);
         }
-        return new Preset(name, order, options, shaders);
+        GpuTier defaultFor = json.has("default_for") && json.get("default_for").isJsonPrimitive()
+            ? GpuTier.byKey(json.get("default_for").getAsString()) : null;
+        return new Preset(name, order, options, shaders, defaultFor);
     }
 
     /**

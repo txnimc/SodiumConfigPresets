@@ -24,6 +24,10 @@ public final class PresetBar implements Renderable, GuiEventListener {
     public static final int GAP = 3;
     private static final int HEADER_BUTTON = 14;
     private static final int COLUMNS = 4;
+    /** The preset buttons are indented like the option groups under a heading. */
+    private static final int INDENT = 3;
+    /** Room above the first row of buttons, and extra room below the last (the list adds its own gap after it). */
+    private static final int ABOVE = 5, BELOW = 3;
     private static final long HINT_DELAY_MS = 600;
     private static String restName;
     private static long restSince;
@@ -70,8 +74,9 @@ public final class PresetBar implements Renderable, GuiEventListener {
 
         // four columns; a longer name takes as many as it needs
         var font = net.minecraft.client.Minecraft.getInstance().font;
-        int column = (width - GAP * (COLUMNS - 1)) / COLUMNS;
-        int at = 0, cy = entryHeight + GAP * 2;
+        int inner = width - INDENT;
+        int column = (inner - GAP * (COLUMNS - 1)) / COLUMNS;
+        int at = 0, cy = entryHeight + ABOVE;
         for (Preset preset : Presets.store().presets()) {
             int span = 1;
             while (span < COLUMNS && span * column + (span - 1) * GAP < font.width(preset.name()) + 12) span++;
@@ -79,11 +84,11 @@ public final class PresetBar implements Renderable, GuiEventListener {
                 at = 0;
                 cy += entryHeight + GAP;
             }
-            int w = at + span == COLUMNS ? width - at * (column + GAP) : span * column + (span - 1) * GAP;
-            slots.add(new Slot(preset, at * (column + GAP), cy, w, entryHeight));
+            int w = at + span == COLUMNS ? inner - at * (column + GAP) : span * column + (span - 1) * GAP;
+            slots.add(new Slot(preset, INDENT + at * (column + GAP), cy, w, entryHeight));
             at += span;
         }
-        rowsHeight = slots.isEmpty() ? 0 : cy;
+        rowsHeight = slots.isEmpty() ? 0 : cy + BELOW;
     }
 
     /** How much room the preset buttons need below the heading (0 without presets). */

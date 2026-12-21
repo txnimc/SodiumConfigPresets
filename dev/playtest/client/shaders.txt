@@ -87,6 +87,23 @@ java shaders ComplementaryReimagined_r5.10.1.zip
 java shader_option SHADOW_QUALITY 4
 java active pretty
 
+# a default preset applied at startup brings its shader pack back too
+java editor
+java dropdown pretty
+java dropdown_choose mine
+java editor_done
+java click fast
+wait 60
+java shaders off
+close
+java startup
+wait 100
+java shaders ComplementaryReimagined_r5.10.1.zip
+java shader_option SHADOW_QUALITY 4
+java active pretty
+java startup_applied pretty
+java open
+
 # the editor has the two shader rows; without "which pack", a preset holds only the pack's settings
 java editor
 java editor_saved shaders:pack true

@@ -42,7 +42,8 @@ dependencies {
 val legacy = t.matches("<1.21")
 val modernOnly = listOf(
     "ol1v3/sodiumconfigpresets/sodium/ModernSettings.java",
-    "ol1v3/sodiumconfigpresets/mixin/client/**",
+    "ol1v3/sodiumconfigpresets/mixin/client/OptionAccessor.java",
+    "ol1v3/sodiumconfigpresets/mixin/client/OptionListWidgetMixin.java",
     "ol1v3/sodiumconfigpresets/gui/PresetBarHolder.java",
 )
 val legacyOnly = listOf(

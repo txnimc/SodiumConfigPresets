@@ -118,4 +118,29 @@ class PresetStoreTest {
         assertNotNull(again.rules());
         assertTrue(again.rules().saved("sodium:general.gui_scale", false));
     }
+
+    @Test
+    void oneDefaultPerGroupKeptThroughSaveAndRename(@TempDir Path dir) {
+        PresetStore store = new PresetStore(dir, log::add);
+        store.load();
+        store.save("low", Map.of("a:x", 1), null);
+        store.save("fast", Map.of("a:x", 2), null);
+        store.setDefaultFor(store.byName("low"), GpuTier.LOW);
+        assertEquals("low", store.defaultFor(GpuTier.LOW).name());
+        store.setDefaultFor(store.byName("fast"), GpuTier.LOW);
+        assertEquals("fast", store.defaultFor(GpuTier.LOW).name());
+        assertNull(store.byName("low").defaultFor());
+        store.save("fast", Map.of("a:x", 5), null);
+        store.rename(store.byName("fast"), "quick");
+        PresetStore again = new PresetStore(dir, log::add);
+        again.load();
+        assertEquals("quick", again.defaultFor(GpuTier.LOW).name());
+        assertNull(again.defaultFor(GpuTier.HIGH));
+        assertNull(again.startupDefaultAppliedFor());
+        again.startupDefaultApplied("GPU X", "quick");
+        assertEquals("GPU X", again.startupDefaultAppliedFor());
+        again.forgetStartupDefault();
+        assertNull(again.startupDefaultAppliedFor());
+        assertTrue(log.isEmpty(), log.toString());
+    }
 }
