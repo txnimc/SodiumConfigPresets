@@ -1,6 +1,8 @@
 # The whole feature on Sodium's settings screen, without a shader mod: save a first preset, a second one, switch
 # (with and without unsaved changes), save into an existing preset, delete, and the editor for what gets saved.
-# Buttons are clicked where they are drawn (java click); options are changed through Sodium's own option objects.
+# Every button is clicked with the game's own mouse handler where it is drawn (java click, choose, save_name,
+# editor_done), after that click is proven on a vanilla button (java vanilla_click); options are changed through
+# Sodium's own option objects.
 # Leaves no presets behind and render distance at 12.
 
 hud off
@@ -11,6 +13,9 @@ wait 40
 java mod_loaded
 java clean
 java set sodium:general.render_distance 12
+
+# the test's mouse click is a real left click: it presses a vanilla button
+java vanilla_click
 
 # no presets: only the plus, and it asks for a name
 java open

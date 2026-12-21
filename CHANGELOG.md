@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Fixed the plus, minus, preset and dialog buttons not reacting to clicks on Minecraft 26.4.1
+
 ## 0.1.0
 
 - First version

@@ -1,5 +1,6 @@
 package ol1v3.sodiumconfigpresets.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -38,6 +39,14 @@ public final class Ui {
         //?} else {
         /*return Minecraft.getInstance().screen;
         *///?}
+    }
+
+    /**
+     * Whether a mouse button number is the left button. The number is not the same everywhere: 0 up to Minecraft
+     * 26.3, 1 since 26.4, so it is never compared with a number written here.
+     */
+    public static boolean leftButton(int button) {
+        return button == InputConstants.MOUSE_BUTTON_LEFT;
     }
 
     public static boolean shiftDown() {

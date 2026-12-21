@@ -151,7 +151,7 @@ public final class PresetBar implements Renderable, GuiEventListener {
     }
 
     private boolean pressed(double mx, double my, int button) {
-        if (button != 0) return false;
+        if (!Ui.leftButton(button)) return false;
         if (overPlus(mx, my)) {
             Ui.clickSound();
             PresetActions.plus(screen);

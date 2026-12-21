@@ -50,6 +50,11 @@ public abstract class FlatScreen extends Screen {
         return false;
     }
 
+    /** The dialog's buttons, as laid out. */
+    public List<FlatButton> buttons() {
+        return List.copyOf(buttons);
+    }
+
     /** Back to the screen this was opened from. */
     public void close() {
         Ui.setScreen(parent);
@@ -79,7 +84,7 @@ public abstract class FlatScreen extends Screen {
     }
 
     private boolean pressed(double x, double y, int button) {
-        if (button != 0) return false;
+        if (!Ui.leftButton(button)) return false;
         for (FlatButton b : buttons) {
             if (b.contains(x, y)) {
                 if (b.enabled()) {

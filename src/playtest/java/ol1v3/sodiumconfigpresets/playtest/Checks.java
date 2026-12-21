@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import net.caffeinemc.mods.sodium.client.config.ConfigManager;
 import net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 //? if >=1.21.9 {
@@ -74,8 +75,8 @@ public final class Checks implements CheckSet {
             if (index == 1 && names(bar).isEmpty()) return fail("no minus without presets");
             if (index < 0 || (index >= 2 && !names(bar).contains(what))) return fail("no button " + what + " in " + names(bar));
             int[] at = bar.center(index);
-            boolean handled = click(Ui.screen(), at[0], at[1]);
-            return result(handled, "clicked " + what + " at " + at[0] + "," + at[1] + (handled ? "" : ": nothing took the click"));
+            if (!bar.isMouseOver(at[0], at[1])) return fail("the button " + what + " is not at " + at[0] + "," + at[1]);
+            return mouseClick(at, "clicked " + what);
         });
 
         // java hover plus | minus | <preset name> | off  -> draws as if the pointer were on that button (for a screenshot)
@@ -93,6 +94,24 @@ public final class Checks implements CheckSet {
             ol1v3.sodiumconfigpresets.gui.Draw.pointer = at;
             boolean over = index == 0 ? bar.overPlus(at[0], at[1]) : index == 1 ? bar.overMinus(at[0], at[1]) : bar.slotAt(at[0], at[1]) != null;
             return result(over, "pointer at " + at[0] + "," + at[1] + (over ? "" : ": the button is not there"));
+        });
+
+        // java vanilla_click  -> the test's own mouse click, proven on a vanilla button: opens the game's options screen and
+        // clicks "Video Settings..." the same way the preset buttons are clicked; Sodium's screen must open
+        ol1v3.comparator.api.Checks.register("vanilla_click", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            //? if >=26.1 <26.3 {
+            /*Ui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options, true));
+            *///?} else {
+            Ui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options));
+            //?}
+            for (GuiEventListener child : Ui.screen().children()) {
+                if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().toLowerCase(java.util.Locale.ROOT).contains("video")) {
+                    Result clicked = mouseClick(new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2}, "clicked " + w.getMessage().getString());
+                    return result(Ui.screen() instanceof VideoSettingsScreen, clicked.detail());
+                }
+            }
+            return fail("no video settings button on " + screenName());
         });
 
         // java dialog Overwrite Your Settings?  -> the open dialog's heading
@@ -119,10 +138,7 @@ public final class Checks implements CheckSet {
         registerWithArgument("choose", arg -> {
             if (!(Ui.screen() instanceof ChoiceDialog dialog)) return fail("the open screen is " + screenName());
             for (int i = 0; i < dialog.choices().size(); i++) {
-                if (dialog.choices().get(i).label().getString().equals(arg.trim())) {
-                    dialog.choose(i);
-                    return pass("chose " + arg.trim() + ", now " + screenName());
-                }
+                if (dialog.choices().get(i).label().getString().equals(arg.trim())) return clickButton(dialog, arg.trim());
             }
             return fail("no choice " + arg.trim());
         });
@@ -137,8 +153,8 @@ public final class Checks implements CheckSet {
         // java save_name  -> the dialog's Save button
         ol1v3.comparator.api.Checks.register("save_name", () -> {
             if (!(Ui.screen() instanceof NameDialog dialog)) return fail("the open screen is " + screenName());
-            dialog.save();
-            return pass("saved, now " + screenName() + ", presets " + names());
+            Result clicked = clickButton(dialog, "Save");
+            return result(clicked.pass(), clicked.detail() + ", presets " + names());
         });
 
         // java presets low,high  -> the presets on disk
@@ -217,8 +233,7 @@ public final class Checks implements CheckSet {
         // java editor_done  -> the Done button
         ol1v3.comparator.api.Checks.register("editor_done", () -> {
             if (!(Ui.screen() instanceof SavedSettingsScreen editor)) return fail("the open screen is " + screenName());
-            editor.close();
-            return pass("closed, now " + screenName());
+            return clickButton(editor, "Done");
         });
 
         // java shaders ComplementaryReimagined_r5.6.1.zip | off | absent  -> the shader pack in use
@@ -310,6 +325,68 @@ public final class Checks implements CheckSet {
         return bar.slots().stream().map(s -> s.preset().name()).toList();
     }
 
+    /** The left mouse button's number on this Minecraft version (0 up to 26.3, 1 since). */
+    private static final int LEFT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+
+    private static String name(Screen screen) {
+        return screen == null ? "none" : screen.getClass().getSimpleName();
+    }
+
+    /** Clicks a dialog's button (by its label) where it is drawn. */
+    private static Result clickButton(ol1v3.sodiumconfigpresets.gui.FlatScreen dialog, String label) {
+        for (var button : dialog.buttons()) {
+            if (button.label().getString().equals(label)) {
+                return mouseClick(new int[] {button.x() + button.width() / 2, button.y() + button.height() / 2}, "clicked " + label);
+            }
+        }
+        return fail("no button " + label + " on " + screenName());
+    }
+
+    /**
+     * A left click the way a player's arrives: the mouse is moved to the GUI position, pressed and released through
+     * the game's own mouse handler, so the button number and the path to the screen are the game's, not the test's.
+     * The mouse is parked in a corner afterwards, so screenshots show no hover.
+     */
+    private static Result mouseClick(int[] at, String what) {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            var handler = mc.mouseHandler;
+            //? if >=1.21.9 {
+            long window = mc.getWindow().handle();
+            //?} else {
+            /*long window = mc.getWindow().getWindow();
+            *///?}
+            java.lang.reflect.Method move = null, button = null;
+            for (var m : handler.getClass().getDeclaredMethods()) {
+                if (m.getName().equals("onMove")) move = m;
+                if (m.getName().equals("onButton") || m.getName().equals("onPress")) button = m;
+            }
+            if (move == null || button == null) return fail("the mouse handler has no onMove / onButton");
+            move.setAccessible(true);
+            button.setAccessible(true);
+            moveMouse(move, handler, window, at[0], at[1]);
+            //? if >=1.21.9 {
+            button.invoke(handler, window, new MouseButtonInfo(LEFT, 0), 1);
+            button.invoke(handler, window, new MouseButtonInfo(LEFT, 0), 0);
+            //?} else {
+            /*button.invoke(handler, window, LEFT, 1, 0);
+            button.invoke(handler, window, LEFT, 0, 0);
+            *///?}
+            moveMouse(move, handler, window, 1, 1);
+            return pass(what + " at " + at[0] + "," + at[1] + ", now " + screenName());
+        } catch (ReflectiveOperationException e) {
+            return fail(what + ": " + (e.getCause() != null ? e.getCause() : e));
+        }
+    }
+
+    private static void moveMouse(java.lang.reflect.Method move, Object handler, long window, int x, int y) throws ReflectiveOperationException {
+        var w = Minecraft.getInstance().getWindow();
+        double px = (x + 0.5) * w.getScreenWidth() / w.getGuiScaledWidth();
+        double py = (y + 0.5) * w.getScreenHeight() / w.getGuiScaledHeight();
+        if (move.getParameterCount() == 5) move.invoke(handler, window, px, py, 0.0, 0.0);
+        else move.invoke(handler, window, px, py);
+    }
+
     private static PresetBar bar() {
         Screen screen = Ui.screen();
         if (screen == null) return null;
@@ -317,13 +394,5 @@ public final class Checks implements CheckSet {
             if (child instanceof PresetBarHolder holder) return holder.sodium_config_presets$bar();
         }
         return null;
-    }
-
-    private static boolean click(Screen screen, int x, int y) {
-        //? if >=1.21.9 {
-        return screen.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0)), false);
-        //?} else {
-        /*return screen.mouseClicked(x, y, 0);
-        *///?}
     }
 }
