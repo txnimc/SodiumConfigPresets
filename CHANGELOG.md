@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Minecraft 1.20.1 on Fabric (Sodium) and Forge (Embeddium), on the settings screen of Sodium Options API 2.2.0, with Iris or Oculus for shader packs
+
 ## 0.2.1
 
 - New gear icon

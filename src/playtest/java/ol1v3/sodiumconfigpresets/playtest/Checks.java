@@ -10,8 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+//? if >=1.21 {
 import net.caffeinemc.mods.sodium.client.config.ConfigManager;
 import net.caffeinemc.mods.sodium.client.gui.VideoSettingsScreen;
+import ol1v3.sodiumconfigpresets.gui.PresetBarHolder;
+//?} else {
+/*import toni.sodiumoptionsapi.gui.config.ConfigScreen;
+*///?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -26,7 +31,6 @@ import ol1v3.sodiumconfigpresets.gui.ChoiceDialog;
 import ol1v3.sodiumconfigpresets.gui.NameDialog;
 import ol1v3.sodiumconfigpresets.gui.PresetActions;
 import ol1v3.sodiumconfigpresets.gui.PresetBar;
-import ol1v3.sodiumconfigpresets.gui.PresetBarHolder;
 import ol1v3.sodiumconfigpresets.gui.SavedSettingsScreen;
 import ol1v3.sodiumconfigpresets.gui.Ui;
 import ol1v3.sodiumconfigpresets.iris.IrisBridge;
@@ -52,10 +56,16 @@ public final class Checks implements CheckSet {
             return equal("presets", List.of(), names());
         });
 
-        // java open  -> Sodium's settings screen, with the values that are in effect
+        // java open  -> Sodium's settings screen (on 1.20.1 Sodium Options API's), with the values that are in effect
         ol1v3.comparator.api.Checks.register("open", () -> {
+            //? if >=1.21 {
             ConfigManager.CONFIG.resetAllOptionsFromBindings();
             Ui.setScreen(VideoSettingsScreen.createScreen(null));
+            //?} else if fabric {
+            /*Ui.setScreen(me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI.createScreen(null));
+            *///?} else {
+            /*Ui.setScreen(new me.jellysquid.mods.sodium.client.gui.SodiumOptionsGUI(null));
+            *///?}
             return result(bar() != null, bar() == null ? "the preset bar is not in Sodium's option list" : "preset bar with " + names(bar()));
         });
 
@@ -126,9 +136,15 @@ public final class Checks implements CheckSet {
         // java sidebar_entry no  -> whether the mod has an entry of its own in the list at the left of Sodium's screen
         registerWithArgument("sidebar_entry", arg -> {
             boolean has = false;
+            //? if >=1.21 {
             for (var mod : ConfigManager.CONFIG.getModOptions()) {
                 if (mod.configId().equals(ol1v3.sodiumconfigpresets.SodiumConfigPresets.MOD_ID)) has = true;
             }
+            //?} else {
+            /*for (var mod : SodiumSettings.tree()) {
+                if (mod.id().equals(ol1v3.sodiumconfigpresets.SodiumConfigPresets.MOD_ID)) has = true;
+            }
+            *///?}
             return equal("own entry in Sodium's list", arg.trim().equals("yes"), has);
         });
 
@@ -150,17 +166,22 @@ public final class Checks implements CheckSet {
             Minecraft mc = Minecraft.getInstance();
             //? if >=26.1 <26.3 {
             /*Ui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options, true));
-            *///?} else {
+            *///?} else if >=1.21 {
             Ui.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(null, mc.options));
-            //?}
+            //?} else {
+            /*Ui.setScreen(new net.minecraft.client.gui.screens.OptionsScreen(null, mc.options));
+            *///?}
             for (GuiEventListener child : Ui.screen().children()) {
                 if (child instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().toLowerCase(java.util.Locale.ROOT).contains("video")) {
                     Result clicked = mouseClick(new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2}, "clicked " + w.getMessage().getString());
-                    return result(Ui.screen() instanceof VideoSettingsScreen, clicked.detail());
+                    return result(onSettingsScreen(), clicked.detail());
                 }
             }
             return fail("no video settings button on " + screenName());
         });
+
+        // java settings_screen <label>  -> the video settings screen is open (Sodium's; on 1.20.1 Sodium Options API's)
+        registerWithArgument("settings_screen", arg -> result(onSettingsScreen(), "screen is " + screenName()));
 
         // java dialog Overwrite Your Settings?  -> the open dialog's heading
         registerWithArgument("dialog", arg -> {
@@ -214,7 +235,7 @@ public final class Checks implements CheckSet {
         // java set sodium:general.render_distance 8  -> change an option and Apply
         registerWithArgument("set", arg -> {
             String[] w = arg.trim().split("\\s+", 2);
-            ConfigManager.CONFIG.resetAllOptionsFromBindings();
+            SodiumSettings.discardEdits();
             SodiumSettings.apply(Map.of(w[0], parse(w[1])));
             Presets.changed();
             return equal(w[0], String.valueOf(parse(w[1])), String.valueOf(SodiumSettings.current().get(w[0])));
@@ -231,7 +252,7 @@ public final class Checks implements CheckSet {
         // java value sodium:general.render_distance 8  -> the value in effect (read back from the game)
         registerWithArgument("value", arg -> {
             String[] w = arg.trim().split("\\s+", 2);
-            ConfigManager.CONFIG.resetAllOptionsFromBindings();
+            SodiumSettings.discardEdits();
             return equal(w[0], w[1], String.valueOf(SodiumSettings.current().get(w[0])));
         });
 
@@ -239,7 +260,18 @@ public final class Checks implements CheckSet {
         registerWithArgument("active", arg -> {
             Presets.changed();
             Preset active = Presets.active();
-            return equal("active preset", arg.trim(), active == null ? "none" : active.name());
+            String name = active == null ? "none" : active.name();
+            if (name.equals(arg.trim())) return pass("active preset is " + name);
+            Preset wanted = Presets.store().presets().stream().filter(p -> p.name().equals(arg.trim())).findFirst().orElse(null);
+            if (wanted == null) return fail("active preset is " + name + ", expected " + arg.trim());
+            // what keeps the expected preset from matching
+            Map<String, Object> current = SodiumSettings.current();
+            List<String> off = new ArrayList<>();
+            wanted.options().forEach((id, value) -> {
+                Object now = current.get(id);
+                if (now != null && !String.valueOf(now).equals(String.valueOf(value))) off.add(id + " is " + now + " not " + value);
+            });
+            return fail("active preset is " + name + ", expected " + arg.trim() + "; differs: " + off + ", shaders now " + IrisBridge.current() + " saved " + wanted.shaders());
         });
 
         // java holds low sodium:general.render_distance 8  -> a value in a preset ("absent" when it is not saved, "present" for any value)
@@ -440,12 +472,24 @@ public final class Checks implements CheckSet {
         else move.invoke(handler, window, px, py);
     }
 
+    private static boolean onSettingsScreen() {
+        //? if >=1.21 {
+        return Ui.screen() instanceof VideoSettingsScreen;
+        //?} else {
+        /*return Ui.screen() instanceof ConfigScreen;
+        *///?}
+    }
+
     private static PresetBar bar() {
         Screen screen = Ui.screen();
         if (screen == null) return null;
+        //? if >=1.21 {
         for (GuiEventListener child : screen.children()) {
             if (child instanceof PresetBarHolder holder) return holder.sodium_config_presets$bar();
         }
         return null;
+        //?} else {
+        /*return screen instanceof ConfigScreen ? ol1v3.sodiumconfigpresets.sodium.LegacyScreen.bar() : null;
+        *///?}
     }
 }

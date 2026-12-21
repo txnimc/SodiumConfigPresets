@@ -123,9 +123,16 @@ public final class PresetBar implements Renderable, GuiEventListener {
         return mx >= x && mx < x + width && my >= top() && my < top() + entryHeight && visible(my);
     }
 
-    /** Sodium shows its own reset button at the right of a heading while Shift is held: the plus and minus step aside. */
+    /**
+     * Sodium shows its own reset button at the right of a heading while Shift is held: the plus and minus step aside.
+     * Sodium Options API's screen on 1.20.1 has no such button.
+     */
     private boolean yielding() {
+        //? if >=1.21 {
         return Ui.shiftDown();
+        //?} else {
+        /*return false;
+        *///?}
     }
 
     public boolean overPlus(double mx, double my) {

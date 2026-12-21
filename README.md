@@ -13,6 +13,9 @@ Presets are plain files in `config/sodium_config_presets/presets`, so a modpack 
 | 26.4.1 | Fabric, NeoForge |
 | 26.1.2 | Fabric, NeoForge |
 | 1.21.1 | Fabric, NeoForge |
+| 1.20.1 | Fabric (Sodium), Forge (Embeddium) |
+
+On 1.20.1 the buttons are on the settings screen of [Sodium Options API](https://github.com/txnimc/SodiumOptionsAPI) 2.2.0 or newer, which brings the newer Sodium settings screen to Sodium 0.5 and Embeddium; Oculus takes the place of Iris on Forge.
 
 ## Building
 

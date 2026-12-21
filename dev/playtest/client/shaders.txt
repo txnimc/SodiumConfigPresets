@@ -55,7 +55,7 @@ shot 04_world_fast
 # to "pretty": the pack comes back on with its setting, nothing asked (the settings are a preset's)
 java open
 java click pretty
-screen switched_without_question VideoSettingsScreen
+java settings_screen switched_without_question
 wait 100
 java shaders ComplementaryReimagined_r5.10.1.zip
 java shader_option SHADOW_QUALITY 4
@@ -91,7 +91,9 @@ java active pretty
 java editor
 java editor_saved shaders:pack true
 java editor_saved shaders:settings true
-java editor_saved iris:shadow_distance true
+[>=1.21] java editor_saved iris:shadow_distance true
+# Iris on 1.20.1 puts its shadow distance on Sodium's General page
+[<1.21] java editor_saved sodium:general.shadow_distance true
 wait 10
 shot 07_editor_with_shaders
 java editor_set shaders:pack false
@@ -112,7 +114,7 @@ java dialog_says which is not in your shaderpacks folder
 wait 10
 shot 08_pack_missing
 java choose Ok
-screen note_closed VideoSettingsScreen
+java settings_screen note_closed
 java shaders ComplementaryReimagined_r5.10.1.zip
 
 # put everything back

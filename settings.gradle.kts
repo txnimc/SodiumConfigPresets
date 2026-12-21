@@ -24,6 +24,7 @@ val targets = listOf(
     "26.4.1-fabric", "26.4.1-neoforge",
     "26.1.2-fabric", "26.1.2-neoforge",
     "1.21.1-fabric", "1.21.1-neoforge",
+    "1.20.1-fabric", "1.20.1-forge",
 )
 // The target the shared src/ is written for when it is committed (the same as `stonecutter active`).
 val vcsTarget = "26.4.1-fabric"

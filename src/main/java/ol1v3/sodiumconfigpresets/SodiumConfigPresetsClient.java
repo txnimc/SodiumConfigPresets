@@ -7,6 +7,9 @@ public final class SodiumConfigPresetsClient {
     }
 
     public static void init() {
+        //? if <1.21 {
+        /*ol1v3.sodiumconfigpresets.sodium.LegacyScreen.register();
+        *///?}
         SodiumConfigPresets.LOG.info("{} client ready", SodiumConfigPresets.NAME);
     }
 }

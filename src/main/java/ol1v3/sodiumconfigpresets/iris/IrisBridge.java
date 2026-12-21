@@ -31,7 +31,7 @@ public final class IrisBridge {
     public static boolean present() {
         if (usable == null) {
             usable = false;
-            if (Platform.get() != null && Platform.get().isModLoaded("iris")) {
+            if (Platform.get() != null && (Platform.get().isModLoaded("iris") || Platform.get().isModLoaded("oculus"))) {
                 try {
                     Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
                     getConfig = iris.getMethod("getIrisConfig");

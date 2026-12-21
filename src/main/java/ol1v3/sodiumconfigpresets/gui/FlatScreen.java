@@ -97,10 +97,17 @@ public abstract class FlatScreen extends Screen {
         return click(x, y);
     }
 
+    //? if >=1.20.2 {
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         return scroll(scrollY) || super.mouseScrolled(x, y, scrollX, scrollY);
     }
+    //?} else {
+    /*@Override
+    public boolean mouseScrolled(double x, double y, double amount) {
+        return scroll(amount) || super.mouseScrolled(x, y, amount);
+    }
+    *///?}
 
     //? if >=26.3 {
     @Override
@@ -132,7 +139,7 @@ public abstract class FlatScreen extends Screen {
     }
     *///?}
 
-    //? if <26.1 {
+    //? if >=1.20.2 <26.1 {
     /*@Override
     public void renderBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
         if (parent != null) {
@@ -144,6 +151,23 @@ public abstract class FlatScreen extends Screen {
             super.renderBackground(g, mouseX, mouseY, a);
         }
         paint(new Draw(g, mouseX, mouseY));
+    }
+    *///?}
+
+    //? if <1.20.2 {
+    /*// 1.20.1: a screen draws its own background, first thing in render
+    @Override
+    public void render(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        if (parent != null) {
+            parent.render(g, -1, -1, a);
+            g.flush();
+            RenderSystem.clear(256, Minecraft.ON_OSX);
+            g.fillGradient(0, 0, width, height, 0xC0101010, 0xD0101010);
+        } else {
+            renderBackground(g);
+        }
+        paint(new Draw(g, mouseX, mouseY));
+        super.render(g, mouseX, mouseY, a);
     }
     *///?}
 

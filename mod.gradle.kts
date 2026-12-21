@@ -34,3 +34,30 @@ dependencies {
     // the test classpath of every toolchain
     "testImplementation"("com.google.code.gson:gson:2.11.0")
 }
+
+// Two settings screens: from 1.21.1 on the preset bar is added to official Sodium's screen (its config API, a mixin
+// into its option list); on 1.20.1 to the settings screen of Sodium Options API, which shows Sodium 0.5's or
+// Embeddium's options in the newer layout and lets other mods add to a heading. Each side's files are left out of the
+// other side's compile.
+val legacy = t.matches("<1.21")
+val modernOnly = listOf(
+    "ol1v3/sodiumconfigpresets/sodium/ModernSettings.java",
+    "ol1v3/sodiumconfigpresets/mixin/client/**",
+    "ol1v3/sodiumconfigpresets/gui/PresetBarHolder.java",
+)
+val legacyOnly = listOf(
+    "ol1v3/sodiumconfigpresets/sodium/LegacySettings.java",
+    "ol1v3/sodiumconfigpresets/sodium/LegacyScreen.java",
+)
+tasks.withType<JavaCompile>().configureEach { exclude(if (legacy) modernOnly else legacyOnly) }
+
+repositories {
+    // Sodium Options API 2.2.0 (the heading addons) is not released yet: its jars come from the sibling project's
+    // dist/ folder (coordinates local:sodium_options_api:<version>+<target>). Use Modrinth's once it is released.
+    flatDir { dirs(rootProject.file("../sodium-options-api/dist")) }
+}
+
+if (legacy && t.loader == "fabric") {
+    // Sodium 0.5 refuses to start on any LWJGL but 3.3.1; Loom's dev runs use a 3.3.2 snapshot. Dev runs only.
+    tasks.withType<JavaExec>().configureEach { systemProperty("sodium.checks.issue2561", "false") }
+}

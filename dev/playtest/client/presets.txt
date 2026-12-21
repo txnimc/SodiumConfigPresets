@@ -19,7 +19,7 @@ java vanilla_click
 
 # no presets: only the plus, and it asks for a name
 java open
-screen sodium_screen VideoSettingsScreen
+java settings_screen sodium_screen
 java buttons none
 wait 10
 shot 01_no_presets
@@ -29,7 +29,7 @@ java type low
 wait 10
 shot 02_save_new_preset
 java save_name
-screen back_on_sodium VideoSettingsScreen
+java settings_screen back_on_sodium
 java buttons low
 java presets low
 java active low
@@ -50,7 +50,7 @@ java dialog_choices Save Into "low" | Save a New Preset | Cancel
 wait 10
 shot 04_save_question
 java choose Cancel
-screen cancel_goes_back VideoSettingsScreen
+java settings_screen cancel_goes_back
 java presets low
 java click plus
 java choose Save a New Preset
@@ -80,7 +80,7 @@ java hover off
 
 # the settings are a preset's: switching asks nothing
 java click low
-screen switched_without_question VideoSettingsScreen
+java settings_screen switched_without_question
 java value sodium:general.render_distance 12
 java active low
 wait 10
@@ -88,7 +88,7 @@ shot 06_switched_to_low
 
 # clicking the preset you are on does nothing
 java click low
-screen same_preset_no_dialog VideoSettingsScreen
+java settings_screen same_preset_no_dialog
 
 # settings that are in no preset: switching asks first
 java set sodium:general.render_distance 9
@@ -103,7 +103,7 @@ java choose Cancel
 java value sodium:general.render_distance 9
 java click high
 java choose Switch
-screen switched VideoSettingsScreen
+java settings_screen switched
 java value sodium:general.render_distance 20
 java active high
 
@@ -126,7 +126,7 @@ java dialog_choices low | high | Cancel
 wait 10
 shot 08_pick_existing
 java choose low
-screen saved_into_low VideoSettingsScreen
+java settings_screen saved_into_low
 java holds low sodium:general.render_distance 7
 java presets low,high
 java active low
@@ -153,7 +153,7 @@ java deleting false
 java click minus
 java click high
 java choose Delete
-screen deleted VideoSettingsScreen
+java settings_screen deleted
 java presets low
 java buttons low
 java deleting false
@@ -173,7 +173,7 @@ java editor_set sodium:general.render_distance false
 wait 10
 shot 13_editor_changed
 java editor_done
-screen editor_closed VideoSettingsScreen
+java settings_screen editor_closed
 java click plus
 java choose Save a New Preset
 java type custom
@@ -201,7 +201,7 @@ wait 5
 shot 16_rename
 java save_name
 wait 10
-screen renamed VideoSettingsScreen
+java settings_screen renamed
 java buttons Quality,custom
 java presets Quality,custom
 
@@ -209,7 +209,7 @@ java presets Quality,custom
 java click minus
 java rclick custom
 wait 5
-screen no_rename_while_deleting VideoSettingsScreen
+java settings_screen no_rename_while_deleting
 java click minus
 
 # the gear is on the heading while there is a preset, and opens the editor; the mod has no entry in Sodium's list
@@ -224,7 +224,7 @@ wait 10
 screen gear_opens_editor SavedSettingsScreen
 java editor_done
 wait 10
-screen gear_editor_closed VideoSettingsScreen
+java settings_screen gear_editor_closed
 
 java clean
 java open

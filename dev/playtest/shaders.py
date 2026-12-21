@@ -25,6 +25,12 @@ MODS = {
     "26.1.2-neoforge": {"iris": "1.11.4+26.1-neoforge", "sodium": "mc26.1.2-0.9.2-neoforge"},
     "1.21.1-fabric": {"iris": "1.8.14-beta.1+1.21.1-fabric", "sodium": "mc1.21.1-0.8.13-fabric"},
     "1.21.1-neoforge": {"iris": "1.8.14-beta.1+1.21.1-neoforge", "sodium": "mc1.21.1-0.8.13-neoforge"},
+    # Iris 1.7.6 needs Sodium 0.5.12 or newer; this target's other dev mods are kept
+    "1.20.1-fabric": {"iris": "1.7.6+1.20.1", "sodium": "mc1.20.1-0.5.13-fabric",
+                      "others": "maven.modrinth:fabric-api:0.92.13+1.20.1,local:sodium_options_api:2.2.0+1.20.1-fabric"},
+    # Forge 1.20.1 has Oculus, the Forge port of Iris (same classes). Its jar has Forge's runtime names, so it is
+    # added to the dev mods for the run (which the build remaps for a dev run) instead of copied into the mods folder
+    "1.20.1-forge": {"iris": "1.20.1-1.8.0", "slug": "oculus", "remap": True},
 }
 
 def jar(slug, version):
@@ -53,13 +59,23 @@ def main():
     settings = os.path.join(packs, os.path.basename(pack) + ".txt")
     if os.path.isfile(settings):
         os.remove(settings)
-    placed = [shutil.copy(jar("iris", MODS[target]["iris"]), os.path.join(mods, "shaders-iris.jar"))]
+    entry = MODS[target]
+    slug = entry.get("slug", "iris")
+    gradle = os.path.join(ROOT, "gradlew.bat" if os.name == "nt" else "gradlew")
     env = dict(os.environ)
+    placed = []
+    if entry.get("remap"):
+        with open(os.path.join(ROOT, "versions", target, "gradle.properties"), encoding="utf-8") as f:
+            props = dict(line.strip().split("=", 1) for line in f if "=" in line and not line.lstrip().startswith("#"))
+        listed = props.get("deps.dev_mods_client", "")
+        env["PLAYTEST_GRADLE"] = f"{gradle} -Pdeps.dev_mods_client={listed + ',' if listed else ''}maven.modrinth:{slug}:{entry['iris']}"
+    else:
+        placed.append(shutil.copy(jar(slug, entry["iris"]), os.path.join(mods, "shaders-iris.jar")))
     if "sodium" in MODS[target]:
         # the run gets this Sodium as its dev mod instead of the target's own (the mod is still compiled against that one)
-        gradle = os.path.join(ROOT, "gradlew.bat" if os.name == "nt" else "gradlew")
-        env["PLAYTEST_GRADLE"] = f"{gradle} -Pdeps.dev_mods_client=maven.modrinth:sodium:{MODS[target]['sodium']}"
-    with open(os.path.join(config, "iris.properties"), "w") as f:
+        others = "," + MODS[target]["others"] if "others" in MODS[target] else ""
+        env["PLAYTEST_GRADLE"] = f"{gradle} -Pdeps.dev_mods_client=maven.modrinth:sodium:{MODS[target]['sodium']}{others}"
+    with open(os.path.join(config, slug + ".properties"), "w") as f:
         f.write(f"enableShaders=true\nshaderPack={os.path.basename(pack)}\ndisableUpdateMessage=true\n")
     try:
         code = subprocess.call([sys.executable, os.path.join(HERE, "playtest.py"), "client", "--target", target, "--script", script, *rest], env=env)
