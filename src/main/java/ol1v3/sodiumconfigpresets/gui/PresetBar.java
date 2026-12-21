@@ -39,18 +39,6 @@ public final class PresetBar implements Renderable, GuiEventListener {
         ".#######.",
     };
 
-    private static final String[] GEAR = {
-        "....#....",
-        ".#.###.#.",
-        "..#####..",
-        ".###.###.",
-        "###...###",
-        ".###.###.",
-        "..#####..",
-        ".#.###.#.",
-        "....#....",
-    };
-
     /** A preset button's place, relative to the top of the heading and before scrolling. */
     public record Slot(Preset preset, int x, int y, int width, int height) {
     }
@@ -249,7 +237,7 @@ public final class PresetBar implements Renderable, GuiEventListener {
                 boolean overGear = overGear(d.mouseX, d.mouseY);
                 int gx = gearX();
                 if (overGear) d.fill(gx, top + 2, gx + HEADER_BUTTON, top + entryHeight - 2, Ui.HIGHLIGHT);
-                d.icon(GEAR, gx + (HEADER_BUTTON - GEAR[0].length()) / 2, cy - GEAR.length / 2, overGear ? Ui.TEXT : color);
+                d.gear(gx + (HEADER_BUTTON - GearIcon.SIZE) / 2, cy - GearIcon.SIZE / 2, overGear ? Ui.TEXT : color);
                 if (overGear) d.tooltip(Ui.text("tooltip.gear", "Choose which settings presets save"));
             }
         }

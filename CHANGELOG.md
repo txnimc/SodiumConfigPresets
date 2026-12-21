@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- New gear icon
+
 ## 0.2.0
 
 - Right click a preset to rename it

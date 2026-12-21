@@ -104,6 +104,29 @@ public final class Draw {
         }
     }
 
+    /** The gear icon, {@link GearIcon#SIZE} wide and high, drawn in the screen's own pixels so that it is smooth. */
+    public void gear(int x, int y, int color) {
+        int scale = (int) Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        int rgb = color & 0xFFFFFF, opacity = color >>> 24;
+        float f = 1f / scale;
+        //? if >=26.1 {
+        g.pose().pushMatrix();
+        g.pose().scale(f, f);
+        //?} else {
+        /*g.pose().pushPose();
+        g.pose().scale(f, f, 1f);
+        *///?}
+        int sx = x * scale, sy = y * scale;
+        for (GearIcon.Run run : GearIcon.runs(scale)) {
+            g.fill(sx + run.x1(), sy + run.y(), sx + run.x2(), sy + run.y() + 1, (opacity * run.alpha() / 255) << 24 | rgb);
+        }
+        //? if >=26.1 {
+        g.pose().popMatrix();
+        //?} else {
+        /*g.pose().popPose();
+        *///?}
+    }
+
     /** Shows a tooltip at the mouse once this frame is drawn. */
     public void tooltip(Component text) {
         //? if >=26.1 {
